@@ -4,7 +4,7 @@
   Personal/classroom use only. Copying, modifying or redistributing this file
   without written permission is not allowed. See LICENSE.
 -->
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gradesheet"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1d5f9e"><meta name="apple-mobile-web-app-status-bar-style" content="default"><style>[hidden]{display:none!important}body{margin:0}</style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gradesheet"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1d5f9e"><meta name="apple-mobile-web-app-status-bar-style" content="default"><style>[hidden]{display:none!important}body{margin:0}</style>
 <title>Class Gradesheet</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -315,6 +315,8 @@ button.danger{background:var(--bad);border-color:var(--bad);color:var(--sheet)}
 .pvz{display:inline-flex;align-items:center;gap:4px}
 .pvz button{min-width:44px;font-size:20px;line-height:1}
 .pvz output{min-width:52px;text-align:center;font:500 13px var(--f-mono)}
+/* iPad: no double-tap zoom when tapping scores quickly (John 2026-11-29); pinch zoom still works. */
+html,body,*{touch-action:manipulation}
 .pvpages{--z:1;overflow:auto;padding:16px;display:grid;gap:18px;align-content:start;justify-items:start;touch-action:pan-x pan-y;overscroll-behavior:contain}
 .pvpage{margin:0 auto;width:calc(min(100%, 1400px) * var(--z));max-width:none}
 .pvpages{justify-items:center}
@@ -2081,6 +2083,9 @@ function topiaFillBookmarklet(given) {
   if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(run, ask); else ask();
 }
 // iPad/iPhone Home Screen app: TOPIA must open in real Safari, where the TOPIA Helper bookmark lives (bookmarks can't run inside the app).
+/* iPad: Safari zooms in when a small text box is tapped; maximum-scale=1 stops that (pinch zoom still works on iOS). John 2026-11-29. */
+(function () { const m = document.querySelector('meta[name=viewport]') || document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'viewport', content: 'width=device-width,initial-scale=1,viewport-fit=cover' }));
+  if (!/maximum-scale/.test(m.content)) m.content += ',maximum-scale=1'; })();
 function iosApp() { return (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches); }
 function openTopia(url) {
   if (!iosApp()) return window.open(url, 'gsTopia');
