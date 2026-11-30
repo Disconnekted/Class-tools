@@ -9,7 +9,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="Joseph McLaren">
 <title>Name Tag Generator</title>
-
 <style>
   :root {
     --maroon: #7A1701;
@@ -796,7 +795,7 @@ function openProfile(id) {
   if (cloud && cloudDocs[id]) lastWritten[id] = JSON.stringify(cloudDocs[id].state);
   state = Object.assign(freshState(), d, { lang: state.lang, theme: state.theme });
   if (!Array.isArray(state.classes)) state.classes = [];
-  nextId = 1; state.classes.forEach(c => { c.id = nextId++; c.days = pairDays(c.days); });
+  nextId = 1; state.classes.forEach(c => { c.id = nextId++; c.days = pairDays(c.days); c.time = onTheHour(c.time); });
   currentId = id; lastActive = Date.now(); activeId = null; resetUndo();
   hideWho(); hideNotice(); syncUI(); save(); setSync(syncState === 'readonly' ? 'readonly' : 'ok');
   if (!state.toured && !state.classes.length) setTimeout(tourStart, 400); // a teacher's first visit
@@ -1469,7 +1468,7 @@ function applyGroups(groups) {
     }
     if (subjects.has(raw) && !c.subject) c.subject = clean(subjects.get(raw));
     // The class time from TOPIA's Time column fills an empty Time box (a time typed by the teacher is kept).
-    if (times.has(raw) && !clean(c.time)) c.time = classTime(times.get(raw));
+    if (times.has(raw) && (!clean(c.time) || c.time === classTime(times.get(raw), true))) c.time = classTime(times.get(raw));
     // Each pasted day adds its weekday, so Monday + Wednesday pastes give "Mon / Wed".
     if (groups.weekday !== undefined && (!c.days || c.daysAuto)) {
       c.weekdays = [...new Set([...(c.weekdays || []), groups.weekday])].sort((a, b) => (a || 7) - (b || 7));
@@ -1493,11 +1492,16 @@ function applyGroups(groups) {
 }
 
 // "16:00~16:50" or "4:00 PM - 4:50 PM" -> "4:00": the start time only, afternoon hours written the short way.
-function classTime(t) {
+// TOPIA lists some classes 5 minutes early (17:55), so :55 shows as the next hour (6:00). raw = without that.
+function classTime(t, raw) {
   const m = String(t || '').match(/(\d{1,2})\s*[:：.]\s*(\d{2})/);
   if (!m) return clean(t);
-  const h = +m[1];
-  return `${h > 12 ? h - 12 : h}:${m[2]}`;
+  const h = +m[1], time = `${h > 12 ? h - 12 : h}:${m[2]}`;
+  return raw ? time : onTheHour(time);
+}
+function onTheHour(t) {
+  const m = String(t || '').match(/^(\d{1,2}):55$/);
+  return m ? `${+m[1] % 12 + 1}:00` : t;
 }
 
 /* ---------- class editor ---------- */
@@ -2671,7 +2675,7 @@ setLayout();
 load(); // signs the same teacher back in after a reload, otherwise asks who's using the tool
 
 /* Opened from the Class Prep Station (?from=prep, a teacher-prep page in the "Class tools" project):
-   the class list handed over comes in by itself, a "Back to Class Prep" button shows, and after printing it goes back.
+   the class list handed over comes in by itself, a "Back to Class Prep" button shows, and after printing it asks whether to go back.
    Works both in the Grade Prep Station's own copy and on this website (Prep opens the site in a new tab and the
    list comes in the link as #prep=...; going back closes this tab). Opened on its own, nothing here runs. */
 (function () {
@@ -2709,12 +2713,11 @@ load(); // signs the same teacher back in after a reload, otherwise asks who's u
     const dt = new DataTransfer(); dt.setData('text/plain', t);
     box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }, 400); setTimeout(() => clearInterval(iv), 30 * 60 * 1000); }
-  let timer = null;
+  // after printing, ask (never go back by itself): the teacher may want to reprint or fix a tag first
   window.addEventListener('afterprint', () => {
     setTimeout(() => {
-      // no automatic return (John 2026-11-30): the teacher chooses
       showNotice(L('<b>Name tags printed.</b> Go back to Class Prep for the next step?', '<b>이름표를 인쇄했습니다.</b> 다음 단계를 위해 Class Prep으로 돌아갈까요?'),
-        [[L('Back to Class Prep', 'Class Prep으로 돌아가기'), back], [L('Stay here', '여기 머물기'), () => { clearTimeout(timer); hideNotice(); }]], 'print');
+        [[L('Back to Class Prep', 'Class Prep으로 돌아가기'), back], [L('Stay here', '여기 머물기'), hideNotice]], 'print');
     }, 400);
   });
 })();
