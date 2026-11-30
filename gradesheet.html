@@ -3713,11 +3713,20 @@ document.addEventListener('click', async e => {
     render(); return;
   }
   if (a === 'sendall') {
-    const t0 = todayMD(), list = (typeof todaysClasses === 'function' ? todaysClasses(c) : [c]).map(x => { let j = [...Array(NDAYS).keys()].find(k => dateFor(x, k) === t0); if (x === c) j = i; return j === undefined ? null : { x, j }; }).filter(Boolean).filter(({ x, j }) => hasHw(x, j));
-    if (!list.length) { hwMsg(L("No homework written yet for today's classes.", '오늘 수업 반에 아직 쓴 숙제가 없습니다.')); return; }
+    // Same as Weekly report - All: every class taught today, at today's lesson (the lesson on screen for this class).
+    // A class with nothing written yet gets its homework copied from the syllabus first (empty boxes only).
+    const t0 = todayMD(), skipped = [];
+    const list = (typeof todaysClasses === 'function' ? todaysClasses(c) : [c]).map(x => {
+      let j = x === c ? i : [...Array(NDAYS).keys()].find(k => dateFor(x, k) === t0); if (j === undefined) j = pickDay(x);
+      if (!hasHw(x, j) && HSYL(hc(x))) { HCUR = { c: x, i: j, day: hsylDay(x, j) }; hwCopy(x, j); }
+      if (!hasHw(x, j)) { skipped.push(x.name); return null; }
+      return { x, j };
+    }).filter(Boolean);
+    HCUR = { c, i, day: hsylDay(c, i) };
+    if (!list.length) { hwMsg(L("No homework for today's classes yet: write it, or tap Copy from Syllabus.", '오늘 수업 반에 아직 숙제가 없습니다: 직접 쓰거나 강의계획서에서 복사를 누르세요.')); return; }
     list.forEach(({ x, j }) => { hrec(x, j).ss = Date.now(); keep(x); });
     openTopia(PH_URL + '#gs-syl-all=' + b64u(JSON.stringify(list.map(({ x, j }) => hwSylPayload(x, j)))));
-    render(); hwMsg(L(`Sent ${list.length} class${list.length > 1 ? 'es' : ''}: ${list.map(({ x }) => esc(x.name)).join(', ')}. On TOPIA, TOPIA Helper lists them; fill and save one at a time.`, `${list.length}개 반을 보냈습니다: ${list.map(({ x }) => esc(x.name)).join(', ')}. TOPIA에서 TOPIA Helper가 목록을 보여 줍니다. 한 반씩 채우고 저장하세요.`)); return;
+    render(); hwMsg(L(`Opened TOPIA's Syllabus page with ${list.length === 2 ? 'both classes' : list.length + ' class' + (list.length > 1 ? 'es' : '')} (${list.map(({ x, j }) => esc(x.name) + ' Day ' + (j + 1)).join(', ')}). If no list appears there, tap your <b>TOPIA Helper</b> bookmark. Fill each one, check it, then press Save.${skipped.length ? ' No homework yet: ' + skipped.map(esc).join(', ') + '.' : ''}`, `TOPIA 진도와 과제 페이지를 ${list.length}개 반과 함께 열었습니다 (${list.map(({ x, j }) => esc(x.name) + ' ' + (j + 1) + '회차').join(', ')}). 목록이 안 보이면 <b>TOPIA Helper</b> 북마크를 누르세요. 한 반씩 채우고 확인한 뒤 Save를 누르세요.${skipped.length ? ' 숙제 없음: ' + skipped.map(esc).join(', ') + '.' : ''}`)); return;
   }
   const ev = evR(); if (!ev) return;
   const cols = hwCols(ev.r);
