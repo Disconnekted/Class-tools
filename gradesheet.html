@@ -1501,6 +1501,19 @@ main.addEventListener('input', e => {
   const cr = t.closest('.catrow');
   if (cr && t.dataset.k === 'label') { c.cats[+cr.dataset.ci].label = t.value; keep(c); }
 });
+/* Day 1 date: saved when picked on PC, when the wheel closes on iPad, never just because Safari showed today's date. */
+function saveStart(t) {
+  const c = cur(); if (!c || t.value === t.__ddStart) return;
+  if (!t.__ddStart && t.value === ddIso() && !t.__ddMoved) return;
+  t.__ddStart = t.value;
+    // The first lesson day goes to every other class on the same days (Mon / Wed or Tues / Thurs) that had no date or shared this one.
+    const was = c.start || '', same = c.days && !c.example ? classes.filter(o => o !== c && !o.example && o.days === c.days && (!o.start || o.start === was)) : [];
+    c.start = t.value; delete dayAt[c.id]; keep(c);
+    same.forEach(o => { o.start = t.value; delete dayAt[o.id]; keep(o); });
+    render();
+    if (same.length && t.value) flashMsg(L(`Day 1 date also set for ${same.length === 1 ? same[0].name : same.length === 2 ? 'both ' + same.map(o => o.name).join(' and ') : same.length + ' other ' + c.days + ' classes'}.`, `${same.length <= 2 ? same.map(o => o.name).join(', ') : '같은 요일 반 ' + same.length + '개'}에도 1회차 날짜를 적용했습니다.`));
+}
+main.addEventListener('focusout', e => { const t = e.target; if (t && (t.id === 'fStart' || (t.dataset && t.dataset.setstart !== undefined)) && !ddFine()) saveStart(t); });
 main.addEventListener('change', e => {
   const t = e.target, c = cur(); if (!c) return;
   if (t.id === 'blankSubj' || t.id === 'blankNames') { pick_[c.id] = { subj: document.getElementById('blankSubj').value, names: document.getElementById('blankNames').value === 'class' }; fillPreviews(); return; }
@@ -1515,13 +1528,11 @@ main.addEventListener('change', e => {
   if (t.id === 'fSem') { c.sem = t.value; relayout(c, `Semester ${t.value}`); return; }
   if (t.id === 'fName' && c.subject && templateOf(c).sheet !== (c.sheet || '')) { relayout(c, `Level ${levelOf(c.name) || '?'}`); return; }
   if (t.id === 'fStart' || t.dataset.setstart !== undefined) {
-    // The first lesson day goes to every other class on the same days (Mon / Wed or Tues / Thurs) that had no date or shared this one.
-    const was = c.start || '', same = c.days && !c.example ? classes.filter(o => o !== c && !o.example && o.days === c.days && (!o.start || o.start === was)) : [];
-    c.start = t.value; delete dayAt[c.id]; keep(c);
-    same.forEach(o => { o.start = t.value; delete dayAt[o.id]; keep(o); });
-    render();
-    if (same.length && t.value) flashMsg(L(`Day 1 date also set for ${same.length === 1 ? same[0].name : same.length === 2 ? 'both ' + same.map(o => o.name).join(' and ') : same.length + ' other ' + c.days + ' classes'}.`, `${same.length <= 2 ? same.map(o => o.name).join(', ') : '같은 요일 반 ' + same.length + '개'}에도 1회차 날짜를 적용했습니다.`));
-    return;
+    // iPad: Safari puts TODAY in an empty date box as soon as the wheel opens, so wait until the wheel closes (John 2026-11-30).
+    if (t.__ddStart === undefined) t.__ddStart = t.getAttribute('value') || '';
+    if (t.value && t.value !== ddIso()) t.__ddMoved = 1;
+    if (!ddFine()) { if (document.activeElement !== t) { clearTimeout(t.__ddT); t.__ddT = setTimeout(() => saveStart(t), 1500); } return; }
+    t.__ddMoved = 1; saveStart(t); return;
   }
   if (t.id === 'fName') { render(); return; }
   const cr = t.closest('.catrow');
@@ -1958,8 +1969,8 @@ function saveDayDate(t) {
   c.dates ||= []; c.dates[+t.dataset.daydate] = `${m}/${d}`; t.__ddStart = t.value; keep(c); render();
 }
 const ddFine = () => matchMedia('(pointer:fine)').matches;
-document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && t.__ddStart === undefined) { t.__ddStart = t.getAttribute('value') || ''; t.__ddMoved = 0; } });
-document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && t.__ddStart !== undefined && t.value && t.value !== ddIso()) t.__ddMoved = 1; });
+document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-daydate], #fStart, [data-setstart]'); if (t && t.__ddStart === undefined) { t.__ddStart = t.getAttribute('value') || ''; t.__ddMoved = 0; } });
+document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-daydate], #fStart, [data-setstart]'); if (t && t.__ddStart !== undefined && t.value && t.value !== ddIso()) t.__ddMoved = 1; });
 document.addEventListener('change', e => {
   const t = e.target.closest && e.target.closest('[data-daydate]'); if (!t) return;
   if (t.__ddStart === undefined) t.__ddStart = t.getAttribute('value') || '';
