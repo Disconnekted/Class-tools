@@ -1947,11 +1947,27 @@ document.addEventListener('click', e => {
   const lb = e.target.closest('.daydate'); if (!lb) return;
   const inp = lb.querySelector('input'); if (inp && inp.showPicker && (e.target !== inp || matchMedia('(pointer:fine)').matches)) { e.preventDefault(); try { inp.showPicker(); } catch (x) { inp.focus(); } }
 });
+/* Saving a picked date. iPad: Safari fills an empty date box with TODAY as soon as the wheel opens, and reports each wheel turn
+   as a change, so the date is saved only when the wheel closes, only if it really changed, and an untouched "today" in a
+   lesson that had no date is not saved (John 2026-11-30: choosing a day must not pick today's date by itself). PC: saved on pick. */
+const ddIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function saveDayDate(t) {
+  const c = cur(); if (!c || !t.value || t.value === t.__ddStart) return;
+  if (!t.__ddStart && t.value === ddIso() && !t.__ddMoved) return;
+  const [, m, d] = t.value.split('-').map(Number);
+  c.dates ||= []; c.dates[+t.dataset.daydate] = `${m}/${d}`; t.__ddStart = t.value; keep(c); render();
+}
+const ddFine = () => matchMedia('(pointer:fine)').matches;
+document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && t.__ddStart === undefined) { t.__ddStart = t.getAttribute('value') || ''; t.__ddMoved = 0; } });
+document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && t.__ddStart !== undefined && t.value && t.value !== ddIso()) t.__ddMoved = 1; });
 document.addEventListener('change', e => {
   const t = e.target.closest && e.target.closest('[data-daydate]'); if (!t) return;
-  const c = cur(); if (!c || !t.value) return; const [, m, d] = t.value.split('-').map(Number);
-  c.dates ||= []; c.dates[+t.dataset.daydate] = `${m}/${d}`; keep(c); render();
+  if (t.__ddStart === undefined) t.__ddStart = t.getAttribute('value') || '';
+  if (t.value && t.value !== ddIso()) t.__ddMoved = 1;
+  if (ddFine()) { t.__ddMoved = 1; saveDayDate(t); }
+  else if (document.activeElement !== t) { clearTimeout(t.__ddT); t.__ddT = setTimeout(() => saveDayDate(t), 1500); } // picker opened without focus: save once it settles
 });
+document.addEventListener('focusout', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && !ddFine()) saveDayDate(t); });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-dayreset]'); if (!b) return;
   const c = cur(); if (!c) return; c.dates[+b.dataset.dayreset] = ''; keep(c); render();
