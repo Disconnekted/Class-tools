@@ -3671,7 +3671,7 @@ const b64u = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repl
 const PH_URL = 'https://www.topiaenglishzone.co.kr/doonsan/class/progress-homework', HWK_URL = 'https://www.topiaenglishzone.co.kr/doonsan/class/homework';
 function hwSylPayload(c, i) {
   const h = hc(c), r = hrec(c, i), F = FIELDS(h);
-  return { cls: c.name, subj: GS2H[c.subject], day: i + 1, date: dateFor(c, i), iso: mdToIso(c, dateFor(c, i)), hw: Object.fromEntries(Object.keys(F).map(k => [k, String(r.v[k] || '').trim()])), inc: Object.fromEntries(Object.entries(r.n).filter(([, v]) => String(v).trim())), on: Object.fromEntries(Object.entries(r.o).filter(([, v]) => v)), src: GS_SRC };
+  return { cls: c.name, subj: GS2H[c.subject], day: i + 1, sday: hsylDay(c, i) || i + 1, date: dateFor(c, i), iso: mdToIso(c, dateFor(c, i)), hw: Object.fromEntries(Object.keys(F).map(k => [k, String(r.v[k] || '').trim()])), inc: Object.fromEntries(Object.entries(r.n).filter(([, v]) => String(v).trim())), on: Object.fromEntries(Object.entries(r.o).filter(([, v]) => v)), src: GS_SRC };
 }
 function hwMsg(t) { const m = document.querySelector('.hwv .hwmsg'); if (m) { m.hidden = false; m.innerHTML = t; } }
 document.addEventListener('input', e => {
@@ -3735,7 +3735,7 @@ document.addEventListener('click', async e => {
   if (a === 'evall') { kids().forEach(s => cols.forEach(k => { ev.r.m[s.id + '|' + k] = 'O'; })); ev.r.sh = 0; keep(c); render(); return; }
   if (a === 'evreset') { ev.r.m = {}; ev.r.sh = 0; keep(c); render(); return; }
   if (a === 'sendev') {
-    const p = { cls: c.name, subj: GS2H[c.subject], day: ev.d + 1, date: dateFor(c, ev.d), iso: mdToIso(c, dateFor(c, ev.d)), cols, rows: kids().map(s => ({ eng: s.eng || '', kor: s.kor || '', m: Object.fromEntries(cols.map(k => [k, ev.r.m[s.id + '|' + k] || ''])) })), src: GS_SRC };
+    const p = { cls: c.name, subj: GS2H[c.subject], day: ev.d + 1, sday: hsylDay(c, ev.d) || ev.d + 1, date: dateFor(c, ev.d), iso: mdToIso(c, dateFor(c, ev.d)), cols, rows: kids().map(s => ({ eng: s.eng || '', kor: s.kor || '', m: Object.fromEntries(cols.map(k => [k, ev.r.m[s.id + '|' + k] || ''])) })), src: GS_SRC };
     ev.r.sh = Date.now(); keep(c); openTopia(HWK_URL + '#gs-hwev=' + b64u(JSON.stringify(p))); render(); return;
   }
 });
