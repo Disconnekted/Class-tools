@@ -2733,7 +2733,7 @@ function dueLine(c, syl, i) {
   const moved = syl && syl.moved, n = Math.abs(moved || 0);
   // the label follows the day shown: "Due today" on today's lesson, "Due Day 5" when moving back or forward
   const onToday = c.start ? dateFor(c, i) === todayMD() : i === todayIdx(c);
-  return `<div class="row dueline"><span class="hint">${onToday ? L('Due today:', '오늘 할 것:') : L(`Due Day ${i + 1}:`, `${i + 1}회차 할 것:`)}</span>${ks.map(k => `<button type="button" class="small" data-duetoggle="${esc(k.id)}" aria-pressed="${isDue(catAt(c, k, i), syl, i)}" title="${esc(onToday ? L('Tap to say this is or isn\'t done today', '오늘 하는지 안 하는지 눌러서 바꾸기') : L(`Tap to say this is or isn't done on Day ${i + 1}`, `${i + 1}회차에 하는지 안 하는지 눌러서 바꾸기`))}">${esc(k.label)}</button>${/^col-/.test(k.id) ? `<button type="button" class="small ghost duedel" data-duedel="${esc(k.id)}" aria-label="${esc(L('Delete ' + k.label, k.label + ' 삭제'))}" title="${esc(L('Delete this item from every day', '모든 날에서 이 항목 삭제'))}">×</button>` : ''}`).join('')}${ks.some(k => isDue(catAt(c, k, i), syl, i)) ? `<button type="button" class="small" data-dueclear title="${esc(L('Switch off everything due today except attendance and participation. Marks already entered stay.', '출석과 참여도만 남기고 오늘 할 것을 모두 끕니다. 입력한 점수는 그대로 둡니다.'))}">${L('Clear extras', '기타 모두 끄기')}</button>` : ''}<button type="button" class="small" data-dueother aria-expanded="false">${L('+ Other', '+ 기타')}</button><span class="dueother" hidden><input type="text" data-dueothername placeholder="${esc(L('e.g. Quiz, Homework check', '예: 퀴즈, 숙제 검사'))}" aria-label="${esc(L('Name of the item', '항목 이름'))}" maxlength="30"><select data-dueotherkind aria-label="${esc(L('How to mark it', '채점 방식'))}"><option value="check">${L('✓ Done / not done', '✓ 함 / 안 함')}</option><option value="score">${L('Score', '점수')}</option><option value="mark">○ △ ✗</option></select><input type="number" inputmode="numeric" min="1" max="200" data-dueotherout placeholder="${esc(L('out of', '만점'))}" aria-label="${esc(L('Out of', '만점'))}" hidden><button type="button" class="small primary" data-dueotheradd>${L('Add for today', '오늘에 추가')}</button></span>${syl ? `<span class="shiftbtns"><button type="button" class="small" data-shift="1" title="${esc(L('Today becomes a catch-up lesson and the plan from today on moves one lesson later. This class only.', '오늘은 보충 수업이 되고, 오늘부터의 계획이 한 수업씩 뒤로 밀립니다. 이 반만.'))}">${L('⏪ We\'re a lesson behind', '⏪ 한 수업 늦음')}</button><button type="button" class="small" data-shift="-1" title="${esc(L('Today gets the next lesson\'s plan and everything after moves one lesson earlier. This class only.', '오늘 다음 수업 계획을 하고, 이후 계획이 한 수업씩 앞당겨집니다. 이 반만.'))}">${L('We\'re a lesson ahead ⏩', '한 수업 빠름 ⏩')}</button>${(c.sylShift || []).length ? `<button type="button" class="small linkbtn" data-shift="undo">${L('Undo last move', '마지막 이동 취소')}</button><span class="hint">${moved ? (moved > 0 ? L(`Syllabus ${n} lesson${n > 1 ? 's' : ''} later for this class`, `이 반 계획: ${n}수업 뒤로`) : L(`Syllabus ${n} lesson${n > 1 ? 's' : ''} earlier for this class`, `이 반 계획: ${n}수업 앞으로`)) : ''}</span>` : ''}</span>` : ''}</div>`;
+  return `<div class="row dueline"><span class="hint">${onToday ? L('Due today:', '오늘 할 것:') : L(`Due Day ${i + 1}:`, `${i + 1}회차 할 것:`)}</span>${ks.map(k => `<button type="button" class="small" data-duetoggle="${esc(k.id)}" aria-pressed="${isDue(catAt(c, k, i), syl, i)}" title="${esc(onToday ? L('Tap to say this is or isn\'t done today', '오늘 하는지 안 하는지 눌러서 바꾸기') : L(`Tap to say this is or isn't done on Day ${i + 1}`, `${i + 1}회차에 하는지 안 하는지 눌러서 바꾸기`))}">${esc(k.label)}</button>${/^col-/.test(k.id) ? `<button type="button" class="small ghost duedel" data-duedel="${esc(k.id)}" aria-label="${esc(L('Delete ' + k.label, k.label + ' 삭제'))}" title="${esc(L('Delete this item from every day', '모든 날에서 이 항목 삭제'))}">×</button>` : ''}`).join('')}${ks.some(k => isDue(catAt(c, k, i), syl, i)) ? `<button type="button" class="small" data-dueclear title="${esc(L('Switch off everything due today except attendance and participation, and clear their marks for today (↶ Undo brings them back).', '출석과 참여도만 남기고 오늘 할 것을 모두 끄고 오늘 점수도 지웁니다 (↶ 되돌리기로 복구).'))}">${L('Clear extras', '기타 모두 끄기')}</button>` : ''}<button type="button" class="small" data-dueother aria-expanded="false">${L('+ Other', '+ 기타')}</button><span class="dueother" hidden><input type="text" data-dueothername placeholder="${esc(L('e.g. Quiz, Homework check', '예: 퀴즈, 숙제 검사'))}" aria-label="${esc(L('Name of the item', '항목 이름'))}" maxlength="30"><select data-dueotherkind aria-label="${esc(L('How to mark it', '채점 방식'))}"><option value="check">${L('✓ Done / not done', '✓ 함 / 안 함')}</option><option value="score">${L('Score', '점수')}</option><option value="mark">○ △ ✗</option></select><input type="number" inputmode="numeric" min="1" max="200" data-dueotherout placeholder="${esc(L('out of', '만점'))}" aria-label="${esc(L('Out of', '만점'))}" hidden><button type="button" class="small primary" data-dueotheradd>${L('Add for today', '오늘에 추가')}</button></span>${syl ? `<span class="shiftbtns"><button type="button" class="small" data-shift="1" title="${esc(L('Today becomes a catch-up lesson and the plan from today on moves one lesson later. This class only.', '오늘은 보충 수업이 되고, 오늘부터의 계획이 한 수업씩 뒤로 밀립니다. 이 반만.'))}">${L('⏪ We\'re a lesson behind', '⏪ 한 수업 늦음')}</button><button type="button" class="small" data-shift="-1" title="${esc(L('Today gets the next lesson\'s plan and everything after moves one lesson earlier. This class only.', '오늘 다음 수업 계획을 하고, 이후 계획이 한 수업씩 앞당겨집니다. 이 반만.'))}">${L('We\'re a lesson ahead ⏩', '한 수업 빠름 ⏩')}</button>${(c.sylShift || []).length ? `<button type="button" class="small linkbtn" data-shift="undo">${L('Undo last move', '마지막 이동 취소')}</button><span class="hint">${moved ? (moved > 0 ? L(`Syllabus ${n} lesson${n > 1 ? 's' : ''} later for this class`, `이 반 계획: ${n}수업 뒤로`) : L(`Syllabus ${n} lesson${n > 1 ? 's' : ''} earlier for this class`, `이 반 계획: ${n}수업 앞으로`)) : ''}</span>` : ''}</span>` : ''}</div>`;
 }
 // "+ Other": the teacher's own item for today (a quiz, a homework check…). Reuses a column with the same name, else adds one.
 document.addEventListener('click', e => {
@@ -2766,8 +2766,9 @@ document.addEventListener('click', e => {
   }
   if (e.target.closest('[data-dueclear]')) {
     const c = cur(); if (!c || (c.example && !c.tour)) return;
-    const i = pickDay(c), syl = syllabusFor(c); undoSnap(c);
-    dueCats(c).forEach(k => { if (isDue(catAt(c, k, i), syl, i)) { k.dueOn = k.dueOn || {}; delete k.dueOn[i]; if (isDue(catAt(c, k, i), syl, i)) k.dueOn[i] = 0; if (!Object.keys(k.dueOn).length) delete k.dueOn; } });
+    const i = pickDay(c), syl = syllabusFor(c); undoSnap(c); let dropped = 0;
+    dueCats(c).forEach(k => { if (isDue(catAt(c, k, i), syl, i)) { k.dueOn = k.dueOn || {}; delete k.dueOn[i]; if (isDue(catAt(c, k, i), syl, i)) k.dueOn[i] = 0; if (!Object.keys(k.dueOn).length) delete k.dueOn; dropped += dropDayMarks(c, k, i); } });
+    if (dropped) flashMsg(L(`Extras switched off; ${dropped} mark${dropped > 1 ? 's' : ''} cleared. ↶ Undo brings them back.`, `기타 모두 끔, 점수 ${dropped}개 지움. ↶ 되돌리기로 복구할 수 있습니다.`));
     keep(c); render(); return;
   }
   const t = e.target.closest('[data-duetoggle],[data-shift]'); if (!t) return;
@@ -2780,10 +2781,18 @@ document.addEventListener('click', e => {
     k.dueOn = k.dueOn || {}; delete k.dueOn[i];
     if (isDue(catAt(c, k, i), syllabusFor(c), i) === now) k.dueOn[i] = now ? 0 : 1; // differs from the syllabus: remember it
     if (!Object.keys(k.dueOn).length) delete k.dueOn;
+    if (now) { const n = dropDayMarks(c, k, i); if (n) flashMsg(L(`${k.label} switched off for Day ${i + 1}; its ${n} mark${n > 1 ? 's' : ''} cleared. ↶ Undo brings them back.`, `${i + 1}회차 ${k.label} 끔, 점수 ${n}개 지움. ↶ 되돌리기로 복구할 수 있습니다.`)); }
   } else if (t.dataset.shift === 'undo') { (c.sylShift || []).pop(); if (c.sylShift && !c.sylShift.length) delete c.sylShift; }
   else { (c.sylShift = c.sylShift || []).push({ from: i, by: +t.dataset.shift }); }
   keep(c); render();
 });
+/* Switching an extra off for a day also clears that day's marks in it (John 2026-12-02: it stayed on the cards
+   while it had marks, so teachers had to clear first). Called after undoSnap, so ↶ Undo restores them. */
+function dropDayMarks(c, k0, i) {
+  const id = catAt(c, k0, i).id; let n = 0;
+  c.students.forEach(s => { const a = (c.scores[s.id] || {})[id]; if (a && a[i]) { a[i] = ''; n++; } });
+  return n;
+}
 /* "100% everyone ▾": the same one-tap fill, but with the mark chosen per column (John 2026-12-01: allow specific grading).
    Each column done today shows its full mark; tap a different value (or type one) and Fill. Only empty boxes, absent students skipped. */
 let fullPickOpen = false; const fullPickVal = {};
@@ -3404,7 +3413,7 @@ main.addEventListener('submit', e => {
       ? `${head}\n-1, -2, -3 mistakes above cutline: 3X English and 3X Korean\n-4 and more mistakes below cutline: 10X English and 10X Korean`
       : `${head}\n-1, -2 mistakes above cutline: 3X English and 3X Korean\n-3 and more mistakes below cutline: 10X English and 10X Korean`;
   }
-  const SPEECH_MEM = (p, ctx) => `Student Book p.${p}을 학습하고 암기합니다. Complete the rewriting and do your best to memorize the speech on page ${p} for ${D(ctx)}.`;
+  const SPEECH_MEM = (p, ctx) => `Study and memorize Student Book p.${p}. Complete the rewriting and do your best to memorize the speech on page ${p} for ${D(ctx)}.`;
   function postsStudentBook(text, ctx) {
     const sj = ctx.subj, lv = ctx.level || '', out = [], ps = pieces(fixTypos(text)); let used = 0;
     const titleOf = p => ctx.pages[(p.match(/\d+/) || [])[0]] || '';
@@ -3553,7 +3562,7 @@ const N10 = '-Study Unit # Word List # on page ##, for a class test on Day, Mont
 const N15 = '-Study Unit # Word list in the FRONT of your book, for a class test on Day, Month Date.\n-Prepare Unit # Word List # Vocabulary Practice by writing the word list 3 times in English and 3 times in Korean in your Notebook.';
 const TR10 = 'Unit ## Word list #\n-1, -2 mistakes above cutline: 3X English and 3X Korean\n-3 and more mistakes below cutline: 10X English and 10X Korean';
 const TR15 = 'Unit #\n-1, -2, -3 mistakes above cutline: 3X English and 3X Korean\n-4 and more mistakes below cutline: 10X English and 10X Korean';
-const SPMEM = 'Student Book p.#을 학습하고 암기합니다. Complete the rewriting and do your best to memorize the speech on page # for Day, Month Date.';
+const SPMEM = 'Study and memorize Student Book p.#. Complete the rewriting and do your best to memorize the speech on page # for Day, Month Date.';
 const ESSAY_RW = 'Complete the rewriting on pages ##-##. Do not double-space, but keep the 5 paragraphs.';
 const INTE_N = '-Study Unit # Word List for a class test on Day, Month Date.\n-Prepare Unit # Vocabulary Practice by writing the word list 3 times in English and 3 times in Korean in your notebook.';
 const TPL = [
@@ -3674,16 +3683,20 @@ function libSet(a) {
 }
 const libFor = h => libAll().filter(x => x.subj === h.subj).sort((a, b) => (b.level === h.level) - (a.level === h.level) || b.t - a.t);
 
+/* No Korean in homework text or My homework (John 2026-12-02). TOPIA's own box names stay Korean where TOPIA uses them
+   (the Helper matches them), but what the teacher reads in tags and "Syllabus said" notes is English. */
+const KO_EN = [[/온라인\s*단어\s*학습/g, 'Online word study'], [/단\s*어\s*시험\s*준비/g, 'Word test prep'], [/단어\s*시험/g, 'Word test'], [/지문\s*암기/g, 'Passage memorizing'], [/대화문\s*암기/g, 'Dialogue memorizing'], [/대화문/g, 'Dialogue'], [/오답\s*분석/g, 'error review'], [/온라인/g, 'Online'], [/작성/g, ''], [/암기/g, 'memorizing']];
+const noKo = t => KO_EN.reduce((a, [re, en]) => a.replace(re, en), String(t || '')).replace(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
 function hwRowHTML(g, k, v, src) {
   const id = 'hw-' + g + '-' + k.replace(/\W+/g, '_');
-  return `<tr${g === 'in' ? ' class="inrow"' : ''}${g === 'in' && !hwInOpen ? ' hidden' : ''}><td class="k"><label for="${id}">${esc(k)}</label></td><td><textarea id="${id}" data-hwg="${g}" data-hwk="${esc(k)}" placeholder="${esc(L('If there is additional content, please write it directly in here', '추가 내용이 있으면 여기에 직접 입력하세요'))}">${esc(v || '')}</textarea>${src ? `<small class="from">${esc(L('Syllabus said: ', '강의계획서: ') + src)}</small>` : ''}</td></tr>`;
+  return `<tr${g === 'in' ? ' class="inrow"' : ''}${g === 'in' && !hwInOpen ? ' hidden' : ''}><td class="k"><label for="${id}">${esc(k)}</label></td><td><textarea id="${id}" data-hwg="${g}" data-hwk="${esc(k)}" placeholder="${esc(L('If there is additional content, please write it directly in here', '추가 내용이 있으면 여기에 직접 입력하세요'))}">${esc(v || '')}</textarea>${src ? `<small class="from">${esc(L('Syllabus said: ', '강의계획서: ') + noKo(src))}</small>` : ''}</td></tr>`;
 }
 function hwLibHTML(c, h, i) {
   const items = libFor(h), tpls = tplFor(h);
   return `<tr><td colspan="2" class="lib"><h4>${esc(L('My homework · ', '내 숙제 · ') + subjL(hshort(h.subj)))}</h4>
-    ${items.length ? items.map(x => `<div class="li"><p><span class="hwtag">${esc(x.box)}</span><span class="hwtag">${esc(x.level === h.level ? x.level : x.level + L(' (other level)', ' (다른 레벨)'))}</span><br>${esc(x.text)}</p><div class="acts"><button type="button" data-hw="libuse" data-t="${x.t}">${L('Use', '사용')}</button><button type="button" data-hw="libdel" data-t="${x.t}" aria-label="${esc(L('Delete', '삭제'))}">×</button></div></div>`).join('') : `<p class="empty">${L('Nothing saved yet. Write homework you give often below, and use it on any day with one tap.', '아직 저장한 숙제가 없습니다. 자주 내는 숙제를 아래에 적어 두면 어느 날이든 한 번에 쓸 수 있습니다.')}</p>`}
-    ${tpls.length ? `<h4 style="margin-top:12px">${L('School templates', '학교 템플릿')} <small class="hint">${esc(L(`(Homework Posts V3, numbers filled from Day ${HCUR.day || i + 1} of the syllabus)`, `(Homework Posts V3, 강의계획서 ${HCUR.day || i + 1}회차 숫자로 채움)`))}</small></h4>${tpls.map(([box, label, text], j) => `<div class="li"><p><span class="hwtag">${esc(label)}</span><br>${esc(fillTpl(text, h, HCUR.day, box))}</p><div class="acts"><button type="button" data-hw="tpluse" data-j="${j}">${L('Use', '사용')}</button></div></div>`).join('')}` : ''}
-    <div class="add"><label for="libBox" class="hint">${L('Box', '칸')}</label><select id="libBox">${Object.keys(FIELDS(h)).map(k => `<option>${esc(k)}</option>`).join('')}</select>
+    ${items.length ? items.map(x => `<div class="li"><p><span class="hwtag">${esc(noKo(x.box))}</span><span class="hwtag">${esc(x.level === h.level ? x.level : x.level + L(' (other level)', ' (다른 레벨)'))}</span><br>${esc(noKo(x.text))}</p><div class="acts"><button type="button" data-hw="libuse" data-t="${x.t}">${L('Use', '사용')}</button><button type="button" data-hw="libdel" data-t="${x.t}" aria-label="${esc(L('Delete', '삭제'))}">×</button></div></div>`).join('') : `<p class="empty">${L('Nothing saved yet. Write homework you give often below, and use it on any day with one tap.', '아직 저장한 숙제가 없습니다. 자주 내는 숙제를 아래에 적어 두면 어느 날이든 한 번에 쓸 수 있습니다.')}</p>`}
+    ${tpls.length ? `<h4 style="margin-top:12px">${L('School templates', '학교 템플릿')} <small class="hint">${esc(L(`(Homework Posts V3, numbers filled from Day ${HCUR.day || i + 1} of the syllabus)`, `(Homework Posts V3, 강의계획서 ${HCUR.day || i + 1}회차 숫자로 채움)`))}</small></h4>${tpls.map(([box, label, text], j) => `<div class="li"><p><span class="hwtag">${esc(noKo(label))}</span><br>${esc(noKo(fillTpl(text, h, HCUR.day, box)))}</p><div class="acts"><button type="button" data-hw="tpluse" data-j="${j}">${L('Use', '사용')}</button></div></div>`).join('')}` : ''}
+    <div class="add"><label for="libBox" class="hint">${L('Box', '칸')}</label><select id="libBox">${Object.keys(FIELDS(h)).map(k => `<option value="${esc(k)}">${esc(noKo(k) || k)}</option>`).join('')}</select>
     <label for="libTxt" class="hint">${L('Homework', '숙제')}</label><textarea id="libTxt" placeholder="${esc(L('e.g. Complete any missing homework - Online homework. Writing. Rewriting.', '예: Complete any missing homework - Online homework. Writing. Rewriting.'))}"></textarea>
     <div class="addbtns"><button type="button" data-hw="libadd">${L('+ Save to My homework', '+ 내 숙제에 저장')}</button><button type="button" data-hw="libkeep">${L("Save what's in the boxes now", '지금 칸에 있는 내용 저장')}</button></div></div></td></tr>`;
 }
@@ -3753,7 +3766,7 @@ function hwCopy(c, i) {
     if (!x.text) return;
     const k = boxFor(x.box, x.text, vals); (add[k] = add[k] || []).push(x.text); (src[k] = src[k] || []).push((x.col.replace(/\s+/g, ' ') !== k ? x.col.replace(/\s+/g, ' ') + ': ' : '') + String(x.from).replace(/\s*\/?\s*\n\s*/g, ' / '));
   });
-  Object.entries(add).forEach(([k, a]) => { if (!String(r.v[k] || '').trim()) { r.v[k] = a.join('\n'); r.src[k] = src[k].join(' · '); } });
+  Object.entries(add).forEach(([k, a]) => { if (!String(r.v[k] || '').trim()) { r.v[k] = noKo(a.join('\n')); r.src[k] = src[k].join(' · '); } });
   r.cp = 1; r.ss = 0;
 }
 const b64u = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -3788,8 +3801,8 @@ document.addEventListener('click', async e => {
   if (a === 'libdel') { libSet(libAll().filter(x => String(x.t) !== b.dataset.t)); render(); return; }
   if (a === 'libuse' || a === 'tpluse') {
     let box, text;
-    if (a === 'libuse') { const x = libAll().find(y => String(y.t) === b.dataset.t); if (!x) return; box = x.box; text = x.text; }
-    else { const tp = tplFor(h)[+b.dataset.j]; box = tp[0]; text = fillTpl(tp[2], h, HCUR.day, box); }
+    if (a === 'libuse') { const x = libAll().find(y => String(y.t) === b.dataset.t); if (!x) return; box = x.box; text = noKo(x.text); }
+    else { const tp = tplFor(h)[+b.dataset.j]; box = tp[0]; text = noKo(fillTpl(tp[2], h, HCUR.day, box)); }
     const F = FIELDS(h), vals = Object.fromEntries(Object.keys(F).map(k => [k, r.v[k] || ''])), k = boxFor(box, text, vals);
     r.v[k] = String(r.v[k] || '').trim() ? String(r.v[k]).replace(/\s*$/, '') + '\n' + text : text; r.ss = 0; keep(c); render(); return;
   }
