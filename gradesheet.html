@@ -548,6 +548,42 @@ button.small{font-size:14px}
 table.gs td,table.gs th{border-color:var(--line)}
 .line .lab{font-size:14.5px;font-weight:700;color:var(--ink)}
 .cell,.padgrid button{font-size:1.05em}
+
+/* 2026-12-01 (John): Redo beside Undo; Students fold near the top; "100% everyone ▾" picker; clearer folding sections. */
+#redoBtn{border-color:var(--accent);color:var(--accent)}#redoBtn[hidden]{display:none}
+.stufold{margin:2px 0 4px}
+.stufold .stulist{display:grid;gap:4px;margin-top:8px}
+.stufold .sturow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--grid);padding:4px 0}
+.stufold .sturow small{color:var(--muted)}.stufold .leftag{font-style:italic}
+.stufold .stuacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fullgrp{display:inline-flex}.fullgrp>button:first-child{border-top-right-radius:0;border-bottom-right-radius:0}
+.fullgrp .fullmore{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;min-width:44px;padding-left:10px;padding-right:10px}
+.fullgrp .fullmore[aria-expanded=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.fullpick{border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px;margin:6px 0 10px;display:grid;gap:8px;background:var(--sheet)}
+.fullpick .fprow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.fullpick .fplab{min-width:130px;font-weight:700}.fullpick .fplab small{font-weight:400;color:var(--muted)}
+.fullpick .fpopts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fullpick .fpopts button{min-width:48px;min-height:44px}
+.fullpick .fpopts button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.fullpick .fpopts input{width:80px;min-height:44px;font-size:16px}
+.fullpick .fpfoot{display:flex;gap:8px;flex-wrap:wrap}
+/* Due line: the × that deletes your own item sits apart from it, so tapping the item never hits it. */
+.dueline .duedel{margin-left:2px!important;margin-right:6px;min-width:40px;min-height:40px;padding:2px 10px!important}
+/* Folding sections look like something you can open: a bordered bar with a turning arrow and Show / Hide. */
+details.fold>summary,details.cols>summary{border:1px solid var(--line);border-radius:10px;padding:8px 12px!important;background:var(--paper);min-height:44px;align-items:center!important;list-style:none}
+details.cols>summary{display:flex;gap:4px 10px;flex-wrap:wrap}details.cols>summary::-webkit-details-marker{display:none}
+details.fold>summary::before,details.cols>summary::before{content:'▸';display:inline-block;color:var(--accent);font-size:15px;transition:transform .15s;margin-right:2px}
+details.fold[open]>summary::before,details.cols[open]>summary::before{transform:rotate(90deg)}
+details.fold>summary::after,details.cols>summary::after{content:'Show';margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+details.fold[open]>summary::after,details.cols[open]>summary::after{content:'Hide'}
+:root:lang(ko) details.fold>summary::after,:root:lang(ko) details.cols>summary::after{content:'열기'}
+:root:lang(ko) details.fold[open]>summary::after,:root:lang(ko) details.cols[open]>summary::after{content:'접기'}
+details.fold[open]>summary,details.cols[open]>summary{border-bottom-left-radius:4px;border-bottom-right-radius:4px;margin-bottom:6px}
+details.panel.fold>summary{border:0;background:none;padding:0!important}
+details.panel.fold>summary::after{align-self:center}
+.sendpanel>summary::after{content:'Show';margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 10px;align-self:center}
+.sendpanel[open]>summary::after{content:'Hide'}
+:root:lang(ko) .sendpanel>summary::after{content:'열기'}:root:lang(ko) .sendpanel[open]>summary::after{content:'접기'}
 </style>
 
 </head><body>
@@ -556,7 +592,7 @@ table.gs td,table.gs th{border-color:var(--line)}
   <header class="top">
     <h1>Class <span>Gradesheet</span></h1>
     <div class="tools">
-      <button type="button" id="undoBtn" hidden title="Undo the last change (Ctrl+Z)" onclick="undoLast()">↶ Undo</button><span class="sync" id="sync"></span>
+      <button type="button" id="undoBtn" hidden title="Undo the last change (Ctrl+Z)" onclick="undoLast()">↶ Undo</button><button type="button" id="redoBtn" hidden title="Redo what you just undid (Ctrl+Shift+Z)" onclick="redoLast()">↷ Redo</button><span class="sync" id="sync"></span>
       <button type="button" id="whoBtn" hidden></button>
       <div class="more"><button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false">⋯ More</button>
       <div class="menu" id="moreMenu" hidden role="menu">
@@ -1265,6 +1301,7 @@ function render() {
       </div>
       </details>
     </div>
+    ${studentsFoldHTML(c)}
     ${pendingSubj[c.id] ? switchHTML(c, pendingSubj[c.id]) : ''}
     ${view === 'hw' ? '' : `<details class="cols" id="colsBox"${c.openCols ? ' open' : ''}><summary><span class="fold-t">Columns</span> <span class="sumhint">${c.cats.length}</span></summary>
       <div class="catrows">${c.cats.map((k, i) => `
@@ -1282,7 +1319,6 @@ function render() {
     ${view === 'day' ? dayHTML(c, syl) : view === 'hw' ? HWP.html(c) : `<details class="fold keyfold" data-ui="key"${openAttr('key')}><summary><span class="fold-t">Colour key</span></summary><div class="legend"><span><i style="background:var(--band1)"></i>Month 1 &amp; 3</span><span><i style="background:var(--band2)"></i>Month 2</span><span><i style="background:var(--due)"></i>Due that day (from the syllabus)</span><span>W word test · U unit test (word test) · M monthly test · E essay · P presentation/debate</span></div></details>
     <div class="sheetwrap" id="sheetwrap">${sheetHTML(c, syl)}</div>`}
     <div class="foldrow">
-    <details class="fold" data-ui="addone"${openAttr('addone')}><summary><span class="fold-t">+ Add a student</span></summary>${addStudentHTML(c)}</details>
     <details class="fold" data-ui="cnotes"${openAttr('cnotes')}><summary><span class="fold-t">Class notes</span>${c.classNotes ? ` <span class="sumhint">${esc(String(c.classNotes).split('\n')[0].slice(0, 60))}</span>` : ''}</summary><textarea id="fClassNotes" rows="3" aria-label="Class notes" placeholder="Anything about the class as a whole: books handed back, test dates moved, seating…">${esc(c.classNotes)}</textarea></details>
     </div>
   </section>
@@ -1417,6 +1453,15 @@ function leaveTools(c, s) {
     ? `<button type="button" class="small" data-act="rejoin">Back in class</button><button type="button" class="small ghost" data-act="del-ask">Delete…</button>`
     : `<button type="button" class="small" data-act="leave-ask">Left the class…</button><button type="button" class="small ghost" data-act="del-ask" title="Only for a student added by mistake">Delete…</button>`;
 }
+/* Students: add or remove, right under the class name (John 2026-12-01: easier to find than at the bottom). */
+function studentsFoldHTML(c) {
+  if (c.example && !c.tour) return '';
+  const inNow = c.students.filter(s => !hasLeft(s)).length;
+  return `<details class="fold stufold" data-ui="students"${openAttr('students')}><summary><span class="fold-t">${L('👥 Students', '👥 학생')} (${inNow})</span> <span class="sumhint">${L('add or remove', '추가 · 삭제')}</span></summary>
+    ${addStudentHTML(c)}
+    ${c.students.length ? `<div class="stulist">${c.students.map(s => `<div class="sturow" data-sid="${esc(s.id)}"><span class="stuname"><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <small>${esc(s.kor)}</small>` : ''}${hasLeft(s) ? ` <small class="leftag">${L('left after Day ' + (s.left + 1), (s.left + 1) + '회차 후 퇴원')}</small>` : ''}</span><span class="stuacts">${leaveTools(c, s)}</span></div>`).join('')}</div>` : ''}
+  </details>`;
+}
 function addStudentHTML(c) {
   const gone = c.students.filter(hasLeft).length;
   return `<form class="addstu" data-addstudent>
@@ -1449,27 +1494,45 @@ function setCell(c, sid, catId, i, v) {
   c.scores[sid] ||= {}; c.scores[sid][catId] ||= [];
   const old = c.scores[sid][catId][i];
   if (userActed && !c.example && (old || '') !== (v || '')) {
-    if (!undoGroup) { undoGroup = { cid: c.id, ch: [] }; undoStack.push(undoGroup); if (undoStack.length > 30) undoStack.shift(); setTimeout(() => { undoGroup = null; showUndo(); }, 0); }
+    if (!undoGroup) { redoStack.length = 0; undoGroup = { cid: c.id, ch: [] }; undoStack.push(undoGroup); if (undoStack.length > 30) undoStack.shift(); setTimeout(() => { undoGroup = null; showUndo(); }, 0); }
     undoGroup.ch.push([sid, catId, i, old]);
   }
   c.scores[sid][catId][i] = v;
   if (userActed && !c.example && (old || '') !== (v || '')) c.marked = { on: localYMD(), day: i }; // which day was marked today (for Send to TOPIA)
 }
 // Bigger changes (adding/removing a column, due-today switches, syllabus moves): remember the whole class layout.
+const redoStack = [];
 function undoSnap(c) {
   if (!c || c.example) return;
+  redoStack.length = 0;
   undoStack.push({ cid: c.id, snap: JSON.parse(JSON.stringify({ cats: c.cats, scores: c.scores, sylShift: c.sylShift || null })) });
   if (undoStack.length > 30) undoStack.shift(); showUndo();
 }
-function showUndo() { const b = document.getElementById('undoBtn'); if (b) b.hidden = !undoStack.length; }
-function undoLast() {
-  const g = undoStack.pop(); showUndo(); if (!g) return;
-  const c = classes.find(x => x.id === g.cid); if (!c) return;
-  if (g.snap) { c.cats = g.snap.cats; c.scores = g.snap.scores; if (g.snap.sylShift) c.sylShift = g.snap.sylShift; else delete c.sylShift; if (current !== c.id) current = c.id; keep(c); render(); flashMsg(L('Undone', '되돌렸습니다')); return; }
-  g.ch.slice().reverse().forEach(([sid, k, i, old]) => { ((c.scores[sid] || {})[k] || [])[i] = old; });
+function showUndo() { const b = document.getElementById('undoBtn'); if (b) b.hidden = !undoStack.length; const r = document.getElementById('redoBtn'); if (r) r.hidden = !redoStack.length; }
+/* Undo and Redo (John 2026-12-01): each step remembers what it replaced, so it can be put back the other way. */
+function undoRedo(from, to, word) {
+  const g = from.pop(); if (!g) { showUndo(); return; }
+  const c = classes.find(x => x.id === g.cid); if (!c) { showUndo(); return; }
+  if (g.snap) {
+    to.push({ cid: c.id, snap: JSON.parse(JSON.stringify({ cats: c.cats, scores: c.scores, sylShift: c.sylShift || null })) });
+    c.cats = g.snap.cats; c.scores = g.snap.scores; if (g.snap.sylShift) c.sylShift = g.snap.sylShift; else delete c.sylShift;
+  } else {
+    to.push({ cid: c.id, ch: g.ch.map(([sid, k, i]) => [sid, k, i, ((c.scores[sid] || {})[k] || [])[i]]) });
+    g.ch.slice().reverse().forEach(([sid, k, i, old]) => { c.scores[sid] ||= {}; c.scores[sid][k] ||= []; c.scores[sid][k][i] = old; });
+  }
+  if (to.length > 30) to.shift();
   if (current !== c.id) current = c.id;
-  keep(c); render(); flashMsg(g.ch.length > 1 ? `Undone (${g.ch.length} boxes)` : 'Undone');
+  showUndo(); keep(c); render();
+  const n = g.ch ? g.ch.length : 0;
+  flashMsg(word === 'undo' ? (n > 1 ? L(`Undone (${n} boxes)`, `되돌렸습니다 (${n}칸)`) : L('Undone', '되돌렸습니다')) : (n > 1 ? L(`Redone (${n} boxes)`, `다시 실행했습니다 (${n}칸)`) : L('Redone', '다시 실행했습니다')));
 }
+function undoLast() { undoRedo(undoStack, redoStack, 'undo'); }
+function redoLast() { undoRedo(redoStack, undoStack, 'redo'); }
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.closest('input,textarea,select,[contenteditable]')) return;
+  const k = e.key.toLowerCase();
+  if ((k === 'y' || (k === 'z' && e.shiftKey)) && redoStack.length) { e.preventDefault(); redoLast(); }
+});
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea,select,[contenteditable]') && undoStack.length) { e.preventDefault(); undoLast(); }
 });
@@ -2721,6 +2784,25 @@ document.addEventListener('click', e => {
   else { (c.sylShift = c.sylShift || []).push({ from: i, by: +t.dataset.shift }); }
   keep(c); render();
 });
+/* "100% everyone ▾": the same one-tap fill, but with the mark chosen per column (John 2026-12-01: allow specific grading).
+   Each column done today shows its full mark; tap a different value (or type one) and Fill. Only empty boxes, absent students skipped. */
+let fullPickOpen = false; const fullPickVal = {};
+const fullShown = (c, syl, i) => c.cats.filter(k => k.kind === 'att' || /particip/i.test(k.label) || isDue(k, syl, i));
+const fullOf = (c, k, i) => k.kind === 'att' ? 'P' : k.kind === 'check' ? 'Y' : k.kind === 'mark' ? 'O' : String(outOfAt(c, k, i) || 100);
+function fullPickHTML(c, syl, i) {
+  if (!fullPickOpen) return '';
+  const ks = fullShown(c, syl, i).filter(k => k.kind !== 'att');
+  if (!ks.length) return `<div class="fullpick"><p class="hint">${L('Nothing is done today besides attendance.', '오늘은 출석 말고 할 것이 없습니다.')}</p></div>`;
+  const opts = (k) => {
+    if (k.kind === 'check') return [['Y', '✓'], ['', L('skip', '건너뜀')]];
+    if (k.kind === 'mark') return [['O', '○'], ['T', '△'], ['X', '✗'], ['', L('skip', '건너뜀')]];
+    const o = +(outOfAt(c, k, i) || 100), list = o <= 20 ? [...Array(o + 1).keys()].reverse().slice(0, 6) : [o, o * .95, o * .9, o * .85, o * .8, o * .7].map(x => Math.round(x));
+    return [...new Set(list)].map(v => [String(v), String(v)]).concat([['', L('skip', '건너뜀')]]);
+  };
+  return `<div class="fullpick" role="group" aria-label="${esc(L('Marks for everyone', '전원 점수'))}"><p class="hint">${L('Everyone here gets this mark in the empty boxes. Tap a value, then Fill.', '빈 칸에 전원 이 점수를 넣습니다. 값을 고른 뒤 채우기를 누르세요.')}</p>
+    ${ks.map(k => { const cur = fullPickVal[k.id] !== undefined ? fullPickVal[k.id] : fullOf(c, k, i); return `<div class="fprow"><span class="fplab">${esc(k.label)}${k.kind === 'score' && outOfAt(c, k, i) ? ` <small>/${esc(outOfAt(c, k, i))}</small>` : ''}</span><span class="fpopts">${opts(k).map(([v, t]) => `<button type="button" data-fpk="${esc(k.id)}" data-fpv="${esc(v)}" aria-pressed="${cur === v}">${esc(t)}</button>`).join('')}${k.kind === 'score' ? `<input type="text" inputmode="decimal" data-fpin="${esc(k.id)}" value="${esc(opts(k).some(([v]) => v === cur) ? '' : cur)}" placeholder="${esc(L('other', '기타'))}" aria-label="${esc(L('Other mark for ' + k.label, k.label + ' 기타 점수'))}">` : ''}</span></div>`; }).join('')}
+    <div class="fpfoot"><button type="button" class="primary" data-act="fullgo">${L('Fill everyone', '전원 채우기')}</button><button type="button" data-act="fullpick">${L('Close', '닫기')}</button></div></div>`;
+}
 function dayHTML(c, syl) {
   const i = pickDay(c), d = syl && syl.d[i];
   const tagWords = { w: 'word test', m: 'monthly test', e: 'essay', p: 'presentation' };
@@ -2734,7 +2816,7 @@ function dayHTML(c, syl) {
     <div class="daystrip" aria-label="Jump to a lesson">${[...Array(NDAYS).keys()].map(j => `<button type="button" data-day="${j}" class="m${monthOf(j) + 1}${marked(j) ? ' done' : ''}" aria-current="${j === i}">${j + 1}</button>`).join('')}</div>
     ${!c.start && !c.example ? `<p class="nudge">📅 Set the <b>Day 1 date</b> so this opens on today's lesson: <input type="date" data-setstart aria-label="Day 1 date"></p>` : ''}
     ${dueLine(c, syl, i)}
-    <div class="row dayacts"><button type="button" class="primary" data-act="allpresent">✓ Everyone present</button><button type="button" data-act="allfull" title="Everyone here gets full marks for what is done today: attendance, participation and anything due today. Boxes you already filled stay as they are.">100% everyone</button><button type="button" data-act="clearday" title="Empty every box for this day, for every student. Tap twice to confirm.">Clear all</button>${c.cats.filter(isWordCat).map(k => `<label class="dayout" title="Change this if today's test has a different number of questions. Only Day ${i + 1} changes."><span>${esc(k.label)}</span> ${L('out of', '만점')} <input type="number" inputmode="numeric" min="1" max="200" data-dayout="${esc(k.id)}" value="${esc(outOfAt(c, k, i))}" placeholder="${esc(k.outOf || '')}"></label>`).join('')}${marked(i) ? '' : '<span class="hint">then tap anyone late or absent</span>'}</div>`;
+    <div class="row dayacts"><button type="button" class="primary" data-act="allpresent">✓ Everyone present</button><span class="fullgrp"><button type="button" data-act="allfull" title="Everyone here gets full marks for what is done today: attendance, participation and anything due today. Boxes you already filled stay as they are.">100% everyone</button><button type="button" class="fullmore" data-act="fullpick" aria-expanded="${fullPickOpen}" title="${esc(L('Choose the mark everyone gets, column by column', '항목마다 전원에게 줄 점수 고르기'))}" aria-label="${esc(L('Choose marks for everyone', '전원 점수 고르기'))}">▾</button></span><button type="button" data-act="clearday" title="Empty every box for this day, for every student. Tap twice to confirm.">Clear all</button>${c.cats.filter(isWordCat).map(k => `<label class="dayout" title="Change this if today's test has a different number of questions. Only Day ${i + 1} changes."><span>${esc(k.label)}</span> ${L('out of', '만점')} <input type="number" inputmode="numeric" min="1" max="200" data-dayout="${esc(k.id)}" value="${esc(outOfAt(c, k, i))}" placeholder="${esc(k.outOf || '')}"></label>`).join('')}${marked(i) ? '' : '<span class="hint">then tap anyone late or absent</span>'}</div>${fullPickHTML(c, syl, i)}`;
   if (!c.students.length) return h + '<p class="hint">No students yet. Tap + Add students at the top to paste the class list.</p>';
   h += '<div class="cards">';
   const away = c.students.filter(s => !inClass(s, i));
@@ -2782,7 +2864,7 @@ function openPad(sid, catId, i) {
     <div class="padhead"><div><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <span class="padkor">${esc(s.kor)}</span>` : ''} · <span>${esc(k.label)}</span>${k.outOf ? ' /' + esc(k.outOf) : ''}<small>Day ${i + 1}${dateFor(c, i) ? ' · ' + esc(dateFor(c, i)) : ''}</small></div><button type="button" data-pad-act="close">${L('Done', '완료')}</button></div>
     ${tensPad(k) ? (() => { const nv = /^\d+$/.test(String(v)) ? +v : null, tn = nv === null ? null : Math.min(90, Math.floor(nv / 10) * 10);
       return `<div class="padlab">${L('Tens', '십의 자리')}</div><div class="padgrid tens">${[100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0].map(n => n === 100 ? `<button type="button" data-pick="100" aria-pressed="${nv === 100}">100</button>` : `<button type="button" data-tens="${n}" aria-pressed="${nv !== 100 && tn === n}">${n}<small>${n}–${n + 9}</small></button>`).join('')}</div>
-      <div class="padlab">${L('Then ones', '그다음 일의 자리')}</div><div class="padgrid ones">${[...Array(10).keys()].map(n => `<button type="button" data-ones="${n}" aria-pressed="${nv !== null && nv !== 100 && nv % 10 === n}">${n}</button>`).join('')}</div>`; })()
+      <div class="padlab">${L('Then ones', '그다음 일의 자리')}</div><div class="padgrid ones">${[...Array(10).keys()].reverse().map(n => `<button type="button" data-ones="${n}" aria-pressed="${nv !== null && nv !== 100 && nv % 10 === n}">${n}</button>`).join('')}</div>`; })()
     : `<div class="padgrid${choices(k).length > 26 ? ' dense' : ''}">${choices(k).map(n => `<button type="button" data-pick="${n}" aria-pressed="${String(v) === String(n)}">${n}${k.outOf ? `<small>${round(n / k.outOf * 100)}%</small>` : ''}</button>`).join('')}</div>`}
     <div class="padfoot">
       <button type="button" data-pick="AB">${L('AB absent', 'AB 결석')}</button>
@@ -2928,21 +3010,28 @@ main.addEventListener('click', e => {
     keep(c); render(); if (typeof flashMsg === 'function') flashMsg(n ? `Cleared ${n} box${n > 1 ? 'es' : ''} on Day ${i + 1}.` : `Day ${i + 1} was already empty.`);
     return;
   }
-  if (e.target.closest('[data-act="allfull"]')) {
+  const fpb = e.target.closest('[data-fpk]');
+  if (fpb) { fullPickVal[fpb.dataset.fpk] = fpb.dataset.fpv; render(); return; }
+  if (e.target.closest('[data-act="fullpick"]')) { fullPickOpen = !fullPickOpen; if (fullPickOpen) Object.keys(fullPickVal).forEach(k => delete fullPickVal[k]); render(); return; }
+  const fgo = e.target.closest('[data-act="fullgo"]');
+  if (fgo || e.target.closest('[data-act="allfull"]')) {
     // Only what happens that day: attendance, participation and whatever the syllabus has due.
     const i = pickDay(c), syl = syllabusFor(c);
+    if (fgo) document.querySelectorAll('[data-fpin]').forEach(t => { const v = clean(t.value); if (v) fullPickVal[t.dataset.fpin] = v; });
     const shown = k => k.kind === 'att' || /particip/i.test(k.label) || isDue(k, syl, i);
-    const full = k => k.kind === 'att' ? 'P' : k.kind === 'check' ? 'Y' : k.kind === 'mark' ? 'O' : String(outOfAt(c, k, i) || 100);
+    const full = k => fgo && k.kind !== 'att' && fullPickVal[k.id] !== undefined ? fullPickVal[k.id] : fullOf(c, k, i);
+    if (fgo) fullPickOpen = false;
     let n = 0;
     c.students.forEach(s => {
       if (!inClass(s, i)) return;
       const att = c.cats.find(k => k.kind === 'att'), a = att && val(c, s.id, att.id, i);
       if (a === 'A') return; // absent students get nothing
-      c.cats.filter(shown).forEach(k => { if (!val(c, s.id, k.id, i)) { setCell(c, s.id, k.id, i, full(k)); n++; } });
+      c.cats.filter(shown).forEach(k => { const v = full(k); if (v && !val(c, s.id, k.id, i)) { setCell(c, s.id, k.id, i, v); n++; } });
     });
-    touchDay(c, i); keep(c); render(); if (typeof flashMsg === 'function') flashMsg(n ? `Filled ${n} empty box${n > 1 ? 'es' : ''} with full marks for Day ${i + 1}. Tap any score to change it.` : 'Nothing to fill: every box for today already has a mark.');
+    touchDay(c, i); keep(c); render(); if (typeof flashMsg === 'function') flashMsg(n ? (fgo ? L(`Filled ${n} empty box${n > 1 ? 'es' : ''} for Day ${i + 1} with the marks you chose. Tap any score to change it.`, `${i + 1}회차 빈 칸 ${n}개를 고른 점수로 채웠습니다. 점수를 누르면 바꿀 수 있습니다.`) : `Filled ${n} empty box${n > 1 ? 'es' : ''} with full marks for Day ${i + 1}. Tap any score to change it.`) : 'Nothing to fill: every box for today already has a mark.');
   }
 });
+main.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('[data-fpin]')) { e.preventDefault(); const g = document.querySelector('[data-act="fullgo"]'); if (g) g.click(); } });
 main.addEventListener('change', e => {
   const t = e.target.closest('[data-dayout]'); if (!t) return;
   const c = cur(), k = c.cats.find(x => x.id === t.dataset.dayout); if (!k) return;
@@ -3015,7 +3104,7 @@ main.addEventListener('submit', e => {
     'Online homework:': '온라인 숙제:', 'On a PC?': 'PC에서 쓰시나요?', 'Names': '이름', 'No names': '이름 없음', 'Both': '둘 다', 'Highlight': '강조', '+ Late': '+ 지각',
     'Previous lesson': '이전 수업', 'Next lesson': '다음 수업', 'Jump to a lesson': '수업으로 이동', 'Type or dictate a note': '메모 입력 또는 받아쓰기', 'Paste here (Ctrl+V)': '여기에 붙여넣기 (Ctrl+V)',
     'Light mode': '라이트 모드', 'Dark mode': '다크 모드',
-    '↶ Undo': '↶ 되돌리기', 'Undone': '되돌렸습니다', 'Today ↩': '오늘 ↩', 'Connecting…': '연결 중…', 'Saved online': '온라인에 저장됨',
+    '↶ Undo': '↶ 되돌리기', '↷ Redo': '↷ 다시 실행', 'Redo what you just undid (Ctrl+Shift+Z)': '방금 되돌린 것을 다시 실행 (Ctrl+Shift+Z)', 'Undone': '되돌렸습니다', 'Today ↩': '오늘 ↩', 'Connecting…': '연결 중…', 'Saved online': '온라인에 저장됨',
     'Pick your name to open your classes. New here? Type your name below.': '이름을 골라 내 반을 여세요. 처음이면 아래에 이름을 입력하세요.',
     'No names yet. Type yours below to start.': '아직 이름이 없습니다. 아래에 이름을 입력해 시작하세요.', 'Your name, e.g. Joseph': '이름 (예: Joseph)',
     'Example class': '예시 반', '(not saved). Tap': '(저장 안 됨).', 'to start with your own class.': '을 눌러 내 반을 시작하세요.',
