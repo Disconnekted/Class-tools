@@ -3264,6 +3264,14 @@ main.addEventListener('submit', e => {
 .hwv table.hwtxt td{border:1px solid var(--grid);padding:8px 10px;white-space:pre-wrap}
 .hwv table.hwtxt td.k{width:16%;font-weight:700;text-align:center;background:var(--grid)}
 @media (hover:hover) and (pointer:fine){.hwv button,.hwv select{min-height:36px}.hwv .hwcell{min-height:38px}}
+/* Clear under each box name, Undo/Redo beside Copy from Syllabus (John 2026-12-02) */
+.hwv table.tpf td.k button.hwclr{display:block;margin:8px auto 0;font-size:13px;font-weight:600;padding:6px 12px;min-height:36px;background:var(--sheet);color:inherit}
+.hwv table.tpf td.k button.hwclr.armed{background:#c0392b;color:#fff;border-color:#c0392b}
+.hwv .barrow.hasur{justify-content:space-between;gap:8px}
+.hwv .barrow.hasur .libbtn,.hwv .barrow.hasur .hwright{position:static}
+.hwv .hwright{display:flex;gap:6px;align-items:center}.hwv .hwright .copybtn{position:static}.hwv .hwur{display:flex;gap:4px}
+.hwv .hwur button{font-size:13px;padding:5px 10px;background:var(--sheet)}.hwv .hwur button:disabled{opacity:.45}
+@media (max-width:620px){.hwv .hwright{flex-wrap:wrap;justify-content:center}}
 </style>
 <script>
 /* Homework page: syllabus homework expander, school syllabi (Sem A + Grammar A/B), templates, page code */
@@ -3715,9 +3723,25 @@ const libFor = h => libAll().filter(x => x.subj === h.subj).sort((a, b) => (b.le
    (the Helper matches them), but what the teacher reads in tags and "Syllabus said" notes is English. */
 const KO_EN = [[/온라인\s*단어\s*학습/g, 'Online word study'], [/단\s*어\s*시험\s*준비/g, 'Word test prep'], [/단어\s*시험/g, 'Word test'], [/지문\s*암기/g, 'Passage memorizing'], [/대화문\s*암기/g, 'Dialogue memorizing'], [/대화문/g, 'Dialogue'], [/오답\s*분석/g, 'error review'], [/온라인/g, 'Online'], [/작성/g, ''], [/암기/g, 'memorizing']];
 const noKo = t => KO_EN.reduce((a, [re, en]) => a.replace(re, en), String(t || '')).replace(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+/* Homework Undo / Redo (John 2026-12-02): per class and lesson, beside Copy from Syllabus. Covers Clear, Copy,
+   Use (My homework / templates), typing (one step per box you type in) and the online unit selects. */
+const hwU = {}, hwRd = {}, hwKey = (c, i) => c.id + ':' + i;
+const hwState = (c, i) => JSON.stringify(hrec(c, i));
+function hwSnap(c, i, st) { const k = hwKey(c, i); (hwU[k] = hwU[k] || []).push(st || hwState(c, i)); if (hwU[k].length > 30) hwU[k].shift(); hwRd[k] = []; }
+function hwUndoRedo(c, i, from, to) {
+  const k = hwKey(c, i), g = (from[k] || []).pop(); if (!g) return;
+  (to[k] = to[k] || []).push(hwState(c, i)); c.hw[i] = JSON.parse(g); keep(c); render();
+}
+function hwUndoBtns(c, i) {
+  const k = hwKey(c, i), u = (hwU[k] || []).length, r = (hwRd[k] || []).length;
+  return `<span class="hwur"><button type="button" data-hw="undo"${u ? '' : ' disabled'} title="${esc(L('Undo the last homework change', '마지막 숙제 변경 되돌리기'))}">${L('↶ Undo', '↶ 되돌리기')}</button><button type="button" data-hw="redo"${r ? '' : ' disabled'} title="${esc(L('Redo', '다시 실행'))}">${L('↷ Redo', '↷ 다시')}</button></span>`;
+}
+let hwTypeSnap = null;
+document.addEventListener('focusin', e => { const t = e.target; if (t.closest && t.closest('.hwv') && t.dataset && t.dataset.hwg) { const c = cur(); hwTypeSnap = c ? { el: t, st: hwState(c, pickDay(c)) } : null; } });
+function hwUpdBtns(c) { const w = document.querySelector('.hwv .hwur'); if (w && c) w.outerHTML = hwUndoBtns(c, pickDay(c)); }
 function hwRowHTML(g, k, v, src) {
   const id = 'hw-' + g + '-' + k.replace(/\W+/g, '_');
-  return `<tr${g === 'in' ? ' class="inrow"' : ''}${g === 'in' && !hwInOpen ? ' hidden' : ''}><td class="k"><label for="${id}">${esc(k)}</label></td><td><textarea id="${id}" data-hwg="${g}" data-hwk="${esc(k)}" placeholder="${esc(L('If there is additional content, please write it directly in here', '추가 내용이 있으면 여기에 직접 입력하세요'))}">${esc(v || '')}</textarea>${src ? `<small class="from">${esc(L('Syllabus said: ', '강의계획서: ') + noKo(src))}</small>` : ''}</td></tr>`;
+  return `<tr${g === 'in' ? ' class="inrow"' : ''}${g === 'in' && !hwInOpen ? ' hidden' : ''}><td class="k"><label for="${id}">${esc(k)}</label>${`<button type="button" class="hwclr" data-hw="clr" data-g="${g}" data-k="${esc(k)}" title="${esc(L('Tap, then tap again to clear this box', '한 번 누르고 다시 누르면 이 칸을 지웁니다'))}">${L('Clear', '지우기')}</button>`}</td><td><textarea id="${id}" data-hwg="${g}" data-hwk="${esc(k)}" placeholder="${esc(L('If there is additional content, please write it directly in here', '추가 내용이 있으면 여기에 직접 입력하세요'))}">${esc(v || '')}</textarea>${src ? `<small class="from">${esc(L('Syllabus said: ', '강의계획서: ') + noKo(src))}</small>` : ''}</td></tr>`;
 }
 function hwLibHTML(c, h, i) {
   const items = libFor(h), tpls = tplFor(h);
@@ -3735,13 +3759,13 @@ function hwSylHTML(c, h, i, r) {
     <div class="tphead"><p class="tptitle">${L('Syllabus Register', '진도와 과제 등록')}</p><span class="hint" style="margin-left:auto">${(HSUBJ[h.subj] || {}).guess ? L(`Box names guessed: no ${esc(hshort(h.subj))} class seen on TOPIA yet.`, `칸 이름은 추정입니다: TOPIA에서 ${esc(subjL(hshort(h.subj)))} 반을 아직 못 봤습니다.`) : L("Same boxes as TOPIA's Syllabus › Register.", 'TOPIA 진도와 과제 › Register와 같은 칸입니다.')}</span></div>
     <div class="hwscroll"><table class="tpf">
       <tr><th class="bar" colspan="2"><button type="button" class="hwfold" data-hw="infold" aria-expanded="${hwInOpen}">${hwInOpen ? '▾' : '▸'} InClass <small>${L('(usually empty)', '(보통 비움)')}</small></button></th></tr>${Object.keys(IN).map(k => hwRowHTML('in', k, r.n[k])).join('')}
-      <tr><th class="bar" colspan="2"><div class="barrow"><button type="button" class="libbtn" data-hw="lib" aria-expanded="${hwLibOpen}">${L('My homework', '내 숙제')}${libFor(h).length ? ' (' + libFor(h).length + ')' : ''}</button><span>Homework</span>${y ? `<button type="button" class="copybtn" data-hw="copy">${r.cp ? L('✓ Copied from Syllabus', '✓ 강의계획서에서 복사함') : L('Copy from Syllabus', '강의계획서에서 복사')}</button>` : `<span class="copybtn nosyl">${L('No school syllabus (you write your own)', '학교 강의계획서 없음 (직접 작성)')}</span>`}</div></th></tr>${hwLibOpen ? hwLibHTML(c, h, i) : ''}${Object.keys(F).map(k => hwRowHTML('hw', k, r.v[k], (r.src || {})[k])).join('')}
+      <tr><th class="bar" colspan="2"><div class="barrow hasur"><button type="button" class="libbtn" data-hw="lib" aria-expanded="${hwLibOpen}">${L('My homework', '내 숙제')}${libFor(h).length ? ' (' + libFor(h).length + ')' : ''}</button><span>Homework</span><span class="hwright">${hwUndoBtns(c, i)}${y ? `<button type="button" class="copybtn" data-hw="copy">${r.cp ? L('✓ Copied from Syllabus', '✓ 강의계획서에서 복사함') : L('Copy from Syllabus', '강의계획서에서 복사')}</button>` : `<span class="copybtn nosyl">${L('No school syllabus (you write your own)', '학교 강의계획서 없음 (직접 작성)')}</span>`}</span></div></th></tr>${hwLibOpen ? hwLibHTML(c, h, i) : ''}${Object.keys(F).map(k => hwRowHTML('hw', k, r.v[k], (r.src || {})[k])).join('')}
       ${Object.keys(on).map(k => `<tr><td class="k"><label for="hwon-${k.replace(/\W+/g, '_')}">${esc(k)}</label></td><td><select id="hwon-${k.replace(/\W+/g, '_')}" data-hwo="${esc(k)}"><option value="">${L('Select', '선택')}</option>${on[k].map(o => `<option${o === r.o[k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td></tr>`).join('')}
       <tr><th class="bar" colspan="2">Date</th></tr>
       <tr><td class="k">Class Date</td><td>${esc(dateIso || dateFor(c, i) || L('Set the Day 1 date (✎ Details)', '1회차 날짜를 정하세요 (✎ 세부 정보)'))}</td></tr>
     </table></div>
     <p class="hint">${!y ? L("No school syllabus for this class: type this lesson's homework, or use My homework.", '이 반은 학교 강의계획서가 없습니다: 이번 수업 숙제를 직접 쓰거나 내 숙제를 쓰세요.') : !HCUR.day ? L('This is a catch-up lesson, so there is no syllabus homework to copy.', '보충 수업이라 복사할 강의계획서 숙제가 없습니다.') : r.cp ? L(`Copied from your ${y.src} · Day ${HCUR.day}. Edit anything before sending.`, `${y.src} ${HCUR.day}회차에서 복사했습니다. 보내기 전에 고치세요.`) : L(`Tap Copy from Syllabus to fill the empty boxes from your ${y.src} (Day ${HCUR.day}), or type your own.`, `강의계획서에서 복사를 누르면 ${y.src} ${HCUR.day}회차 숙제로 빈 칸을 채웁니다. 직접 써도 됩니다.`)}</p>
-    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear', '지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button><button type="button" data-hw="sendall">${L("All today's classes", '오늘 수업 반 모두')}</button></div>
+    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear all', '모두 지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button><button type="button" data-hw="sendall">${L("All today's classes", '오늘 수업 반 모두')}</button></div>
     ${sentNote}<p class="hint hwmsg" hidden></p>
   </div>`;
 }
@@ -3806,11 +3830,11 @@ function hwSylPayload(c, i) {
 function hwMsg(t) { const m = document.querySelector('.hwv .hwmsg'); if (m) { m.hidden = false; m.innerHTML = t; } }
 document.addEventListener('input', e => {
   const t = e.target; if (!t.closest || !t.closest('.hwv')) return; const c = cur(); if (!c) return;
-  if (t.dataset.hwg) { const r = hrec(c, pickDay(c)); (t.dataset.hwg === 'in' ? r.n : r.v)[t.dataset.hwk] = t.value; if (t.dataset.hwg === 'hw' && r.src) delete r.src[t.dataset.hwk]; r.ss = 0; hgrow(t); hkeep(c); }
+  if (t.dataset.hwg) { if (hwTypeSnap && hwTypeSnap.el === t) { hwSnap(c, pickDay(c), hwTypeSnap.st); hwTypeSnap.el = null; hwUpdBtns(c); } const r = hrec(c, pickDay(c)); (t.dataset.hwg === 'in' ? r.n : r.v)[t.dataset.hwk] = t.value; if (t.dataset.hwg === 'hw' && r.src) delete r.src[t.dataset.hwk]; r.ss = 0; hgrow(t); hkeep(c); }
 });
 document.addEventListener('change', e => {
   const t = e.target; if (!t.closest || !t.closest('.hwv')) return; const c = cur(); if (!c) return;
-  if (t.dataset.hwo !== undefined) { const r = hrec(c, pickDay(c)); r.o[t.dataset.hwo] = t.value; r.ss = 0; keep(c); }
+  if (t.dataset.hwo !== undefined) { hwSnap(c, pickDay(c)); const r = hrec(c, pickDay(c)); r.o[t.dataset.hwo] = t.value; r.ss = 0; keep(c); hwUpdBtns(c); }
   else if (t.id === 'hwevday') { hwEvDay[c.id] = +t.value; render(); }
 });
 document.addEventListener('click', async e => {
@@ -3822,12 +3846,19 @@ document.addEventListener('click', async e => {
   if (a === 'tab') { hwTab = b.dataset.t; render(); return; }
   if (a === 'infold') { hwInOpen = !hwInOpen; render(); return; }
   if (a === 'lib') { hwLibOpen = !hwLibOpen; render(); return; }
-  if (a === 'copy') { hwCopy(c, i); keep(c); render(); return; }
-  if (a === 'clear') { c.hw[i] = {}; keep(c); render(); return; }
+  if (a === 'copy') { hwSnap(c, i); hwCopy(c, i); keep(c); render(); return; }
+  if (a === 'undo') { hwUndoRedo(c, i, hwU, hwRd); return; }
+  if (a === 'redo') { hwUndoRedo(c, i, hwRd, hwU); return; }
+  if (a === 'clr') { if (!String((b.dataset.g === 'in' ? r.n : r.v)[b.dataset.k] || '').trim()) return; // tap once to arm, tap again within 3 s to clear
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = L('Tap again to clear', '한 번 더 누르면 지움'); clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('armed'); b.textContent = L('Clear', '지우기'); }, 3000); return; }
+    hwSnap(c, i); const box = b.dataset.g === 'in' ? r.n : r.v; box[b.dataset.k] = ''; if (b.dataset.g === 'hw' && r.src) delete r.src[b.dataset.k]; r.ss = 0; keep(c); render(); return;
+  }
+  if (a === 'clear') { hwSnap(c, i); c.hw[i] = {}; keep(c); render(); return; }
   if (a === 'libadd') { const t = document.getElementById('libTxt').value.trim(); if (t) libSet(libAll().concat([{ t: Date.now(), subj: h.subj, level: h.level, box: document.getElementById('libBox').value, text: t }])); render(); return; }
   if (a === 'libkeep') { let n = Date.now(); const all = libAll(); Object.keys(r.v).forEach(k => { const t = String(r.v[k] || '').trim(); if (t && !all.some(x => x.subj === h.subj && x.box === k && x.text === t)) all.push({ t: n++, subj: h.subj, level: h.level, box: k, text: t }); }); libSet(all); render(); return; }
   if (a === 'libdel') { libSet(libAll().filter(x => String(x.t) !== b.dataset.t)); render(); return; }
   if (a === 'libuse' || a === 'tpluse') {
+    hwSnap(c, i);
     let box, text;
     if (a === 'libuse') { const x = libAll().find(y => String(y.t) === b.dataset.t); if (!x) return; box = x.box; text = noKo(x.text); }
     else { const tp = tplFor(h)[+b.dataset.j]; box = tp[0]; text = noKo(fillTpl(tp[2], h, HCUR.day, box)); }
