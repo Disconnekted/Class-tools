@@ -1844,7 +1844,7 @@ function roomFor(groups, raw, nm, key = 'rooms') {
 function applyGroups(groups) {
   if (!me) { showWho(); return; }
   classes = classes.filter(c => !c.example);
-  let students = 0, added = 0, firstId = null;
+  let students = 0, added = 0, firstId = null; const renamed = [], missing = [];
   for (const [raw, names] of groups) {
     const nm = shortClass(raw) || 'My class';
     let c = classes.find(x => x.name.toLowerCase() === nm.toLowerCase());
@@ -1853,11 +1853,22 @@ function applyGroups(groups) {
     const rm = roomFor(groups, raw, nm); if (rm) c.room = rm;
     const hrName = roomFor(groups, raw, nm, 'hrs'); if (hrName) c.hr = hrName;
     if (groups.weekday !== undefined) c.days = [2, 4].includes(groups.weekday) ? 'Tues / Thurs' : groups.weekday === 5 ? 'Fri' : 'Mon / Wed';
+    const seen = new Set();
     names.forEach(n => {
       const p = splitName(n), s = student(p.eng, p.kor);
       students++;
-      if (!c.students.some(o => sameStudent(o, s))) { if (c.students.length && hasMarks(c)) s.joined = pickDay(c); c.students.push(s); added++; }
+      const same = c.students.find(o => sameStudent(o, s));
+      if (same) { seen.add(same.id); if (!same.kor && s.kor) same.kor = s.kor; return; }
+      // Re-copying from TOPIA updates a changed name instead of adding the student twice (John 2026-12-03):
+      // same Korean name (only one such student) -> take TOPIA's English name; same English name -> take TOPIA's Korean name.
+      const nk = o => o.kor && s.kor && o.kor === s.kor, ne = o => o.eng && s.eng && o.eng.toLowerCase().replace(/\s/g, '') === s.eng.toLowerCase().replace(/\s/g, '');
+      const byKor = c.students.filter(o => !seen.has(o.id) && nk(o)), byEng = c.students.filter(o => !seen.has(o.id) && ne(o));
+      const m = byKor.length === 1 ? byKor[0] : byEng.length === 1 ? byEng[0] : null;
+      if (m) { const was = [m.eng, m.kor].filter(Boolean).join(' '); m.eng = s.eng || m.eng; m.kor = s.kor || m.kor; seen.add(m.id); const now = [m.eng, m.kor].filter(Boolean).join(' '); if (was !== now) renamed.push(`${was} → ${now}`); return; }
+      if (c.students.length && hasMarks(c)) s.joined = pickDay(c); c.students.push(s); seen.add(s.id); added++;
     });
+    // On the gradesheet but not in TOPIA's list: only reported (nothing is removed; "Left the class" keeps their scores).
+    if (names.length > 1) c.students.filter(o => !seen.has(o.id) && !hasLeft(o)).forEach(o => missing.push(`${o.eng || o.kor} (${c.name})`));
     firstId ||= c.id;
     touch(c);
   }
@@ -1866,8 +1877,11 @@ function applyGroups(groups) {
   if (!groups.size) { msg.className = 'msg bad'; msg.textContent = "Couldn't find any classes or student names in that list."; if (!classes.length) classes = [exampleClass()]; return; }
   msg.className = 'msg ok';
   const one = groups.size === 1 ? classes.find(c => c.id === firstId) : null, pl = n => n === 1 ? '' : 's';
-  msg.textContent = (one ? `${one.name}: ${added} new student${pl(added)}` + (students > added ? `, ${students - added} already there` : '') : `${added} new student${pl(added)} in ${groups.size} classes`) + '. Check the subject and Day 1 date under Details.';
-  clearTimeout(msg._t); msg._t = setTimeout(() => { msg.hidden = true; }, 12000);
+  msg.textContent = (one ? `${one.name}: ${added} new student${pl(added)}` + (students > added ? `, ${students - added} already there` : '') : `${added} new student${pl(added)} in ${groups.size} classes`) + '. Check the subject and Day 1 date under Details.'
+    + (renamed.length ? ` Names updated from TOPIA: ${renamed.join(', ')}.` : '')
+    + (missing.length ? ` Not in TOPIA's list: ${missing.join(', ')}. Nothing was removed; if they quit, use “Left the class” under Students.` : '')
+    + ' Scores and notes were not changed.';
+  clearTimeout(msg._t); msg._t = setTimeout(() => { msg.hidden = true; }, renamed.length || missing.length ? 40000 : 12000);
   sortClasses();
   current = firstId; render();
 }
