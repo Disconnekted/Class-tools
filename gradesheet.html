@@ -586,6 +586,10 @@ details.panel.fold>summary::after{align-self:center}
 :root:lang(ko) .sendpanel>summary::after{content:'열기'}:root:lang(ko) .sendpanel[open]>summary::after{content:'접기'}
 /* ○ △ ✗ marks show just the symbol (John 2026-12-02) */
 .seg button.sym{min-width:56px;font-size:1.3em;line-height:1}
+/* Drag classes to reorder (press and hold) */
+.clist button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.clist button.dragging{opacity:.85;outline:2px dashed var(--accent);outline-offset:2px;transform:scale(1.03);box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2}
+.clist.reordering{touch-action:none}
 </style>
 
 </head><body>
@@ -1121,7 +1125,7 @@ function openTeacher(id) {
   else classes = ((lsGet(LOCAL_KEY) || { classes: {} }).classes[id] || []);
   if (!db) classes = classes.map(editable);
   classes.forEach(c => { c.scores ||= {}; c.extra ||= {}; c.notes ||= {}; c.dates ||= []; });
-  classes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  sortClasses();
   if (!classes.length) classes = [exampleClass()];
   current = classes[0].id; autoPick = null;
   const last = lsGet(LAST_KEY + id), lastC = classes.find(c => c.id === last);
@@ -1363,6 +1367,11 @@ function render() {
   fillPreviews();
 }
 
+// Class order: by name, unless the teacher dragged classes into their own order (c.pos, saved with each class; John 2026-12-03).
+function sortClasses() {
+  const P = c => (typeof c.pos === 'number' ? c.pos : 1e6);
+  classes.sort((a, b) => P(a) - P(b) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
 function renderList() {
   // A teacher with no classes yet needs the paste box, so it opens by itself (without remembering that).
   const ab = document.getElementById('addBox');
@@ -1371,14 +1380,57 @@ function renderList() {
   // Grouped by class days (John 2026-11-27): Mon / Wed, then Tues / Thurs, then Fri, then the rest; order kept inside each group.
   const GRP = [['Mon / Wed', L('Mon / Wed', '월 / 수')], ['Tues / Thurs', L('Tues / Thurs', '화 / 목')], ['Fri', L('Fri', '금')]];
   const grpOf = c => c.example ? 4 : Math.max(0, GRP.findIndex(g => g[0] === c.days)) + (GRP.some(g => g[0] === c.days) ? 0 : 3);
-  const btn = c => `<button type="button" data-cid="${esc(c.id)}" aria-current="${c.id === current}">
+  const btn = c => `<button type="button" data-cid="${esc(c.id)}" data-g="${grpOf(c)}" aria-current="${c.id === current}" title="${esc(L('Press and hold, then drag to move', '길게 누른 뒤 끌어서 옮기기'))}">
     <span><b>${esc(c.name)}</b><br><small>${esc(SUBJECTS[c.subject] ? subjL(SUBJECTS[c.subject].name) : L('No subject', '과목 없음'))}${c.example ? L(' · example', ' · 예시') : ''}</small></span><small>${c.students.length}</small></button>`;
   const groups = [0, 1, 2, 3, 4].map(g => classes.filter(c => grpOf(c) === g)).map((list, g) => [g, list]).filter(([, list]) => list.length);
   document.getElementById('clist').innerHTML = groups.length > 1 || (groups[0] && groups[0][0] < 3)
     ? groups.map(([g, list]) => `<p class="cgrp">${g < 3 ? GRP[g][1] : g === 3 ? L('Other days', '기타') : L('Examples', '예시')}</p>` + list.map(btn).join('')).join('')
     : classes.map(btn).join('');
 }
-document.getElementById('clist').addEventListener('click', e => { const b = e.target.closest('[data-cid]'); if (b) { current = b.dataset.cid; render(); } });
+document.getElementById('clist').addEventListener('click', e => { if (clDrag.justDropped) { clDrag.justDropped = false; e.preventDefault(); return; } const b = e.target.closest('[data-cid]'); if (b) { current = b.dataset.cid; render(); } });
+/* Reorder classes (John 2026-12-03): press and hold a class (about half a second), then drag it. Works with a finger on
+   iPad and with the mouse on a PC. Classes move within their own day group (Mon / Wed, Tues / Thurs, ...). */
+const clDrag = { t: 0, el: null, on: false, x: 0, y: 0, id: null, justDropped: false };
+(function () {
+  const list = document.getElementById('clist');
+  const stop = () => { clearTimeout(clDrag.t); clDrag.t = 0; };
+  list.addEventListener('pointerdown', e => {
+    clDrag.justDropped = false;
+    const b = e.target.closest('[data-cid]'); if (!b || e.button > 0) return;
+    const c = classes.find(x => x.id === b.dataset.cid); if (!c || c.example) return;
+    clDrag.el = b; clDrag.x = e.clientX; clDrag.y = e.clientY; clDrag.id = e.pointerId; stop();
+    clDrag.t = setTimeout(() => {
+      clDrag.on = true; b.classList.add('dragging'); list.classList.add('reordering');
+      try { b.setPointerCapture(clDrag.id); } catch (er) {}
+      if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {}
+    }, e.pointerType === 'mouse' ? 250 : 450);
+  });
+  list.addEventListener('pointermove', e => {
+    if (!clDrag.el) return;
+    if (!clDrag.on) { if (Math.hypot(e.clientX - clDrag.x, e.clientY - clDrag.y) > 8) { stop(); clDrag.el = null; } return; } // moved first = scrolling
+    e.preventDefault();
+    const b = clDrag.el, under = document.elementFromPoint(e.clientX, e.clientY), t = under && under.closest('#clist [data-cid]');
+    if (!t || t === b || t.dataset.g !== b.dataset.g) return;
+    const r = t.getBoundingClientRect(), across = getComputedStyle(list).display === 'flex';
+    const after = across ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+    t.parentNode.insertBefore(b, after ? t.nextSibling : t);
+  });
+  const end = () => {
+    stop(); const b = clDrag.el; clDrag.el = null; if (!b || !clDrag.on) return;
+    clDrag.on = false; clDrag.justDropped = true; // swallows the click that ends this drag; the next press resets it
+    b.classList.remove('dragging'); list.classList.remove('reordering');
+    const ids = [...list.querySelectorAll('[data-cid]')].map(x => x.dataset.cid);
+    const before = classes.map(c => c.id).join();
+    classes.sort((a, z) => ids.indexOf(a.id) - ids.indexOf(z.id));
+    if (classes.map(c => c.id).join() === before) { renderList(); return; }
+    classes.forEach((c, i) => { if (!c.example && c.pos !== i) { c.pos = i; touch(c); } });
+    renderList();
+  };
+  list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+  // iPad: once a drag has started, the finger moves the class instead of scrolling the page or the list.
+  list.addEventListener('touchmove', e => { if (clDrag.on) e.preventDefault(); }, { passive: false });
+  list.addEventListener('contextmenu', e => { if (clDrag.el) e.preventDefault(); });
+})();
 
 function dayHead(c, syl, i) {
   const d = syl && syl.d[i];
@@ -1794,7 +1846,7 @@ function applyGroups(groups) {
   const one = groups.size === 1 ? classes.find(c => c.id === firstId) : null, pl = n => n === 1 ? '' : 's';
   msg.textContent = (one ? `${one.name}: ${added} new student${pl(added)}` + (students > added ? `, ${students - added} already there` : '') : `${added} new student${pl(added)} in ${groups.size} classes`) + '. Check the subject and Day 1 date under Details.';
   clearTimeout(msg._t); msg._t = setTimeout(() => { msg.hidden = true; }, 12000);
-  classes.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  sortClasses();
   current = firstId; render();
 }
 document.getElementById('paste').addEventListener('paste', e => {
