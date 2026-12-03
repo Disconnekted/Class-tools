@@ -3757,7 +3757,7 @@ function sylDay0(h, day) {
   const y = HSYL(h); if (!y || !day) return [];
   if (y.pre) return PRE[y.pre](day).map(([box, text]) => ({ box, text, col: box, from: y.pre === 'la1' ? 'L1A syllabus, Day ' + day : L("another teacher's TOPIA, Day ", '다른 선생님의 TOPIA, ') + day }));
   const R = SYLROWS[y.file], i = R.findIndex(d => d.day === day);
-  return i < 0 ? [] : HWX.expandDay(R[i], R.slice(Math.max(0, i - 3), i), { next: longDate(day + 1), words: /^speech\/V|^speaking\/E/.test(y.file) ? 15 : 10, subj: y.file.split('/')[0], level: y.file.split('/')[1].slice(0, 2) }); // 15-word tests: V-level Speech, E-level Speaking (John)
+  return i < 0 ? [] : HWX.expandDay(R[i], R.slice(Math.max(0, i - 3), i), { next: longDate(day + 1), words: /^speaking\/E/.test(y.file) ? 15 : 10, subj: y.file.split('/')[0], level: y.file.split('/')[1].slice(0, 2) }); // 15-word tests: E-level Speaking. V-level Speech has 10- and 15-word tests; the 10-word one comes first (John 2026-12-03)
 }
 
 /* Saved per class, per lesson: c.hw[i] = { v: homework boxes, n: InClass boxes, o: online selects, m: marks, src, cp: copied, ss/sh: sent } */
