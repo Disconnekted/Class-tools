@@ -1124,7 +1124,7 @@ function openTeacher(id) {
   if (db) classes = Object.entries(remoteClasses).filter(([, d]) => d.teacher === id).map(([, d]) => editable(d.cls));
   else classes = ((lsGet(LOCAL_KEY) || { classes: {} }).classes[id] || []);
   if (!db) classes = classes.map(editable);
-  classes.forEach(c => { c.scores ||= {}; c.extra ||= {}; c.notes ||= {}; c.dates ||= []; });
+  classes.forEach(c => { c.scores ||= {}; c.extra ||= {}; c.notes ||= {}; c.dates ||= []; if (c.start && !(+c.start.slice(0, 4) >= 2000)) delete c.start; }); // a half-typed year (0002-…) saved before 2026-12-03
   sortClasses();
   if (!classes.length) classes = [exampleClass()];
   current = classes[0].id; autoPick = null;
@@ -1622,6 +1622,7 @@ main.addEventListener('input', e => {
 function saveStart(t) {
   const c = cur(); if (!c || t.value === t.__ddStart) return;
   if (!t.__ddStart && t.value === ddIso() && !t.__ddMoved) return;
+  if (t.value && !ddYearOk(t.value)) return; // PC: typing the year goes 0002, 0020, 0202, 2026; wait for the whole year
   t.__ddStart = t.value;
     // The first lesson day goes to every other class on the same days (Mon / Wed or Tues / Thurs) that had no date or shared this one.
     const was = c.start || '', same = c.days && !c.example ? classes.filter(o => o !== c && !o.example && o.days === c.days && (!o.start || o.start === was)) : [];
@@ -1648,7 +1649,8 @@ main.addEventListener('change', e => {
     // iPad: Safari puts TODAY in an empty date box as soon as the wheel opens, so wait until the wheel closes (John 2026-11-30).
     if (t.__ddStart === undefined) t.__ddStart = t.getAttribute('value') || '';
     if (t.value && t.value !== ddIso()) t.__ddMoved = 1;
-    if (!ddFine()) { if (document.activeElement !== t) { clearTimeout(t.__ddT); t.__ddT = setTimeout(() => saveStart(t), 1500); } return; }
+    // iPad: tapping outside the calendar often doesn't take the focus away, so a picked date (not an untouched today) also saves after a moment (John 2026-12-03: Day 1 date not saving).
+    if (!ddFine()) { clearTimeout(t.__ddT); if (t.value && (t.value !== ddIso() || t.__ddMoved)) t.__ddT = setTimeout(() => saveStart(t), 900); return; }
     t.__ddMoved = 1; saveStart(t); return;
   }
   if (t.id === 'fName') { render(); return; }
@@ -2082,10 +2084,12 @@ const ddIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 function saveDayDate(t) {
   const c = cur(); if (!c || !t.value || t.value === t.__ddStart) return;
   if (!t.__ddStart && t.value === ddIso() && !t.__ddMoved) return;
+  if (!ddYearOk(t.value)) return;
   const [, m, d] = t.value.split('-').map(Number);
   c.dates ||= []; c.dates[+t.dataset.daydate] = `${m}/${d}`; t.__ddStart = t.value; keep(c); render();
 }
 const ddFine = () => matchMedia('(pointer:fine)').matches;
+const ddYearOk = v => { const y = +String(v).slice(0, 4); return y >= 2000 && y <= 2100; };
 document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-daydate], #fStart, [data-setstart]'); if (t && t.__ddStart === undefined) { t.__ddStart = t.getAttribute('value') || ''; t.__ddMoved = 0; } });
 document.addEventListener('input', e => { const t = e.target.closest && e.target.closest('[data-daydate], #fStart, [data-setstart]'); if (t && t.__ddStart !== undefined && t.value && t.value !== ddIso()) t.__ddMoved = 1; });
 document.addEventListener('change', e => {
@@ -2093,7 +2097,7 @@ document.addEventListener('change', e => {
   if (t.__ddStart === undefined) t.__ddStart = t.getAttribute('value') || '';
   if (t.value && t.value !== ddIso()) t.__ddMoved = 1;
   if (ddFine()) { t.__ddMoved = 1; saveDayDate(t); }
-  else if (document.activeElement !== t) { clearTimeout(t.__ddT); t.__ddT = setTimeout(() => saveDayDate(t), 1500); } // picker opened without focus: save once it settles
+  else { clearTimeout(t.__ddT); if (t.value && (t.value !== ddIso() || t.__ddMoved)) t.__ddT = setTimeout(() => saveDayDate(t), 900); } // iPad: saves once the pick settles, even if the box keeps focus
 });
 document.addEventListener('focusout', e => { const t = e.target.closest && e.target.closest('[data-daydate]'); if (t && !ddFine()) saveDayDate(t); });
 document.addEventListener('click', e => {
