@@ -2147,7 +2147,7 @@ function noteBoxHTML(c, sid) {
     ${other ? `<p class="nother"><button type="button" class="linkbtn" data-gonotes="${esc(sid)}">${L(`${other} note${other === 1 ? '' : 's'} on other days (Whole sheet) ›`, `다른 날 메모 ${other}개 (전체 시트) ›`)}</button></p>` : ''}
     ${undoNote && undoNote.sid === sid ? `<p class="nundo">${L('Deleted', '삭제됨:')} “${esc(noteShow(undoNote.line))}” <button type="button" data-undonote>${L('Undo', '되돌리기')}</button></p>` : ''}
     <form class="nadd" data-nadd${open ? '' : ' hidden'}><input data-newnote enterkeyhint="done" placeholder="Type or dictate a note" aria-label="New note"><button type="submit">Add</button></form>
-    ${sheet ? '<button type="button" class="linkbtn nclose" data-noteclose>Done ▴</button>' : ''}
+    ${sheet || open ? '<button type="button" class="linkbtn nclose" data-noteclose>Done ▴</button>' : ''}
   </div>`;
 }
 function redrawNotes(c, sid) { document.querySelectorAll(`.notebox[data-nsid="${CSS.escape(sid)}"]`).forEach(b => { b.outerHTML = noteBoxHTML(c, sid); }); }
