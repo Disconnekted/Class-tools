@@ -3874,7 +3874,10 @@ function hwCopy(c, i) {
     if (!x.text) return;
     const k = boxFor(x.box, x.text, vals); (add[k] = add[k] || []).push(x.text); (src[k] = src[k] || []).push((x.col.replace(/\s+/g, ' ') !== k ? x.col.replace(/\s+/g, ' ') + ': ' : '') + String(x.from).replace(/\s*\/?\s*\n\s*/g, ' / '));
   });
-  Object.entries(add).forEach(([k, a]) => { if (!String(r.v[k] || '').trim()) { r.v[k] = noKo(a.join('\n')); r.src[k] = src[k].join(' · '); } });
+  // Fills empty boxes, and refreshes boxes that still hold an earlier copy the teacher hasn't edited (r.src is removed when
+  // a box is typed in), so a wording change reaches lessons copied before it (John 2026-12-03). Edited boxes are never touched.
+  Object.keys(F).forEach(k => { if (r.src[k] && !add[k]) { r.v[k] = ''; delete r.src[k]; } });
+  Object.entries(add).forEach(([k, a]) => { if (!String(r.v[k] || '').trim() || r.src[k]) { r.v[k] = noKo(a.join('\n')); r.src[k] = src[k].join(' · '); } });
   r.cp = 1; r.ss = 0;
 }
 const b64u = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
