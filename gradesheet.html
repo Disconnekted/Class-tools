@@ -439,14 +439,14 @@ details.fold>summary{padding:3px 0;font-size:13.5px}
   .layout{grid-template-columns:minmax(0,1fr)}
   .rail{position:static;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .rail h2{display:none}
-  .clist{display:flex;gap:6px;overflow-x:auto;flex:1 1 300px;min-width:0;padding-bottom:2px}
+  .clist{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;min-width:0;padding-bottom:2px} /* every class visible, wraps to more rows (John 2026-12-03: Add students overlapped a class) */
   .clist button{width:auto;flex:0 0 auto;gap:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--sheet)}
   .clist button b{font-size:15px}
   .cgrp{flex:0 0 auto;align-self:center;margin:0 0 0 6px;white-space:nowrap}
   .cgrp:first-child{margin-left:0}
   .clist button[aria-current=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);box-shadow:none}
   .clist button[aria-current=true] small{color:inherit;opacity:.85}
-  #addBox{flex:0 0 auto;padding:8px 12px}
+  #addBox{flex:0 0 auto;padding:8px 12px;margin-left:auto}
   #addBox[open]{flex-basis:100%}
   #importMsg{flex-basis:100%}
   .clist button br{display:none}
