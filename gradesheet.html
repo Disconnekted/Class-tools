@@ -590,6 +590,11 @@ details.panel.fold>summary::after{align-self:center}
 .clist button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .clist button.dragging{opacity:.85;outline:2px dashed var(--accent);outline-offset:2px;transform:scale(1.03);box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2}
 .clist.reordering{touch-action:none}
+/* Rename students in the Students fold */
+.sturow button.stuname{border:0;background:none;padding:6px 4px;min-height:44px;text-align:left;font-weight:400;cursor:pointer;color:inherit;display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sturow button.stuname .stupen{color:var(--accent);font-size:.9em}
+.stuedit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1 1 100%}
+.stuedit input{flex:1 1 140px;min-width:0;font-size:16px;padding:8px 10px}
 </style>
 
 </head><body>
@@ -1508,12 +1513,27 @@ function leaveTools(c, s) {
     : `<button type="button" class="small" data-act="leave-ask">Left the class…</button><button type="button" class="small ghost" data-act="del-ask" title="Only for a student added by mistake">Delete…</button>`;
 }
 /* Students: add or remove, right under the class name (John 2026-12-01: easier to find than at the bottom). */
+/* Rename a student (John 2026-12-03): tap a name in the Students list, change English and/or Korean, Save. Scores stay. */
+let stuEdit = null;
+document.getElementById('main').addEventListener('click', e => {
+  const b = e.target.closest('[data-stueditbtn]');
+  if (b) { stuEdit = b.dataset.stueditbtn; render(); const f = document.querySelector('.stuedit input'); if (f) { f.focus(); try { f.select(); } catch (er) {} } return; }
+  if (e.target.closest('[data-stueditx]')) { stuEdit = null; render(); }
+});
+document.getElementById('main').addEventListener('submit', e => {
+  const f = e.target.closest('[data-stuedit]'); if (!f) return; e.preventDefault();
+  const c = cur(), s = c && c.students.find(x => x.id === f.dataset.stuedit); if (!s) { stuEdit = null; render(); return; }
+  const eng = clean(f.querySelector('[data-se=eng]').value), kor = clean(f.querySelector('[data-se=kor]').value);
+  if (!eng && !kor) { f.querySelector('[data-se=eng]').focus(); return; }
+  const was = s.eng || s.kor; s.eng = eng; s.kor = kor; stuEdit = null; keep(c); render();
+  if (was !== (eng || kor)) flashMsg(L(`Renamed ${was} to ${eng || kor}.`, `${was} → ${eng || kor} 이름을 바꿨습니다.`));
+});
 function studentsFoldHTML(c) {
   if (c.example && !c.tour) return '';
   const inNow = c.students.filter(s => !hasLeft(s)).length;
-  return `<details class="fold stufold" data-ui="students"${openAttr('students')}><summary><span class="fold-t">${L('👥 Students', '👥 학생')} (${inNow})</span> <span class="sumhint">${L('add or remove', '추가 · 삭제')}</span></summary>
+  return `<details class="fold stufold" data-ui="students"${openAttr('students')}><summary><span class="fold-t">${L('👥 Students', '👥 학생')} (${inNow})</span> <span class="sumhint">${L('add, remove or rename', '추가 · 삭제 · 이름 바꾸기')}</span></summary>
     ${addStudentHTML(c)}
-    ${c.students.length ? `<div class="stulist">${c.students.map(s => `<div class="sturow" data-sid="${esc(s.id)}"><span class="stuname"><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <small>${esc(s.kor)}</small>` : ''}${hasLeft(s) ? ` <small class="leftag">${L('left after Day ' + (s.left + 1), (s.left + 1) + '회차 후 퇴원')}</small>` : ''}</span><span class="stuacts">${leaveTools(c, s)}</span></div>`).join('')}</div>` : ''}
+    ${c.students.length ? `<div class="stulist">${c.students.map(s => `<div class="sturow" data-sid="${esc(s.id)}">${stuEdit === s.id ? `<form class="stuedit" data-stuedit="${esc(s.id)}"><input data-se="eng" value="${esc(s.eng || '')}" placeholder="English name" aria-label="English name" autocomplete="off"><input data-se="kor" value="${esc(s.kor || '')}" placeholder="${L('Korean name', '한글 이름')}" aria-label="${L('Korean name', '한글 이름')}" autocomplete="off"><button type="submit" class="primary small">${L('Save', '저장')}</button><button type="button" class="small" data-stueditx>${L('Cancel', '취소')}</button></form>` : `<button type="button" class="stuname" data-stueditbtn="${esc(s.id)}" title="${esc(L('Tap to change the name', '눌러서 이름 바꾸기'))}"><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <small>${esc(s.kor)}</small>` : ''} <span class="stupen" aria-hidden="true">✎</span>${hasLeft(s) ? ` <small class="leftag">${L('left after Day ' + (s.left + 1), (s.left + 1) + '회차 후 퇴원')}</small>` : ''}</button>`}<span class="stuacts">${leaveTools(c, s)}</span></div>`).join('')}</div>` : ''}
   </details>`;
 }
 function addStudentHTML(c) {
