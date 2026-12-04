@@ -590,6 +590,17 @@ details.panel.fold>summary::after{align-self:center}
 .clist button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .clist button.dragging{opacity:.85;outline:2px dashed var(--accent);outline-offset:2px;transform:scale(1.03);box-shadow:0 6px 18px rgba(0,0,0,.18);position:relative;z-index:2}
 .clist.reordering{touch-action:none}
+.batch{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.batch .hint{margin:0 2px 0 6px;font-size:12.5px}.batch small{opacity:.7;font-weight:400}
+.noterow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.noterow .confirm{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+table.gs td.off .offv{display:block;text-align:center;color:var(--muted);font-size:12px;opacity:.7}
+.clist button.dragging{transition:none}
+.clist .reord{align-self:center;font-size:12.5px;color:var(--accent);cursor:pointer;padding:6px 10px;border:1px dashed var(--line);border-radius:999px;margin:4px 0 0;text-align:center;user-select:none}
+.clist .reord.on{background:var(--accent);color:var(--accent-ink);border-style:solid;font-weight:600}
+.clist .mvs{display:inline-flex;gap:4px;margin-left:8px}
+.clist .mv{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--paper,var(--sheet));color:var(--ink,inherit);font-size:13px}
+.clist .mv i{font-style:normal}.clist .mvh{display:none}
+.clist.reordermode button{cursor:default}
+@media (max-width:1300px){.clist .mvh{display:inline}.clist .mvv{display:none}.clist .reord{margin:0}}
 /* Rename students in the Students fold */
 .sturow button.stuname{border:0;background:none;padding:6px 4px;min-height:44px;text-align:left;font-weight:400;cursor:pointer;color:inherit;display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .sturow button.stuname .stupen{color:var(--accent);font-size:.9em}
@@ -1385,14 +1396,37 @@ function renderList() {
   // Grouped by class days (John 2026-11-27): Mon / Wed, then Tues / Thurs, then Fri, then the rest; order kept inside each group.
   const GRP = [['Mon / Wed', L('Mon / Wed', '월 / 수')], ['Tues / Thurs', L('Tues / Thurs', '화 / 목')], ['Fri', L('Fri', '금')]];
   const grpOf = c => c.example ? 4 : Math.max(0, GRP.findIndex(g => g[0] === c.days)) + (GRP.some(g => g[0] === c.days) ? 0 : 3);
+  const mv = c => clReorder && !c.example ? `<span class="mvs"><span class="mv" role="button" data-mv="-1" aria-label="${esc(L('Move earlier', '앞으로'))}"><i class="mvh">◀</i><i class="mvv">▲</i></span><span class="mv" role="button" data-mv="1" aria-label="${esc(L('Move later', '뒤로'))}"><i class="mvh">▶</i><i class="mvv">▼</i></span></span>` : '';
   const btn = c => `<button type="button" data-cid="${esc(c.id)}" data-g="${grpOf(c)}" aria-current="${c.id === current}" title="${esc(L('Press and hold, then drag to move', '길게 누른 뒤 끌어서 옮기기'))}">
-    <span><b>${esc(c.name)}</b><br><small>${esc(SUBJECTS[c.subject] ? subjL(SUBJECTS[c.subject].name) : L('No subject', '과목 없음'))}${c.example ? L(' · example', ' · 예시') : ''}</small></span><small>${c.students.length}</small></button>`;
+    <span><b>${esc(c.name)}</b><br><small>${esc(SUBJECTS[c.subject] ? subjL(SUBJECTS[c.subject].name) : L('No subject', '과목 없음'))}${c.example ? L(' · example', ' · 예시') : ''}</small></span>${mv(c) || `<small>${c.students.length}</small>`}</button>`;
   const groups = [0, 1, 2, 3, 4].map(g => classes.filter(c => grpOf(c) === g)).map((list, g) => [g, list]).filter(([, list]) => list.length);
   document.getElementById('clist').innerHTML = groups.length > 1 || (groups[0] && groups[0][0] < 3)
     ? groups.map(([g, list]) => `<p class="cgrp">${g < 3 ? GRP[g][1] : g === 3 ? L('Other days', '기타') : L('Examples', '예시')}</p>` + list.map(btn).join('')).join('')
     : classes.map(btn).join('');
+  const real = classes.filter(c => !c.example).length;
+  document.getElementById('clist').insertAdjacentHTML('beforeend', real > 1 ? `<span class="reord${clReorder ? ' on' : ''}" role="button" tabindex="0" data-reorder>${clReorder ? L('✓ Done', '✓ 완료') : L('⇅ Reorder', '⇅ 순서 바꾸기')}</span>` : '');
+  document.getElementById('clist').classList.toggle('reordermode', clReorder);
 }
-document.getElementById('clist').addEventListener('click', e => { if (clDrag.justDropped) { clDrag.justDropped = false; e.preventDefault(); return; } const b = e.target.closest('[data-cid]'); if (b) { current = b.dataset.cid; render(); } });
+/* Reorder mode (John 2026-12-04: drag should be easier): "⇅ Reorder" shows arrows on each class; tap to move it within its day group. */
+let clReorder = false;
+function clMove(id, dir) {
+  const c = classes.find(x => x.id === id); if (!c) return;
+  const g = document.querySelector(`#clist [data-cid="${CSS.escape(id)}"]`); if (!g) return;
+  const same = [...document.querySelectorAll(`#clist [data-cid][data-g="${g.dataset.g}"]`)].map(x => x.dataset.cid);
+  const k = same.indexOf(id), j = k + dir; if (j < 0 || j >= same.length) return;
+  const other = classes.find(x => x.id === same[j]); const a = classes.indexOf(c), b = classes.indexOf(other);
+  classes[a] = other; classes[b] = c;
+  classes.forEach((x, i) => { if (!x.example && x.pos !== i) { x.pos = i; touch(x); } });
+  renderList();
+}
+document.getElementById('clist').addEventListener('click', e => {
+  if (clDrag.justDropped) { clDrag.justDropped = false; e.preventDefault(); return; }
+  if (e.target.closest('[data-reorder]')) { clReorder = !clReorder; renderList(); return; }
+  const m = e.target.closest('[data-mv]'), b = e.target.closest('[data-cid]');
+  if (m && b) { e.preventDefault(); clMove(b.dataset.cid, +m.dataset.mv); return; }
+  if (b && !clReorder) { current = b.dataset.cid; render(); }
+});
+document.getElementById('clist').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-reorder]')) { e.preventDefault(); clReorder = !clReorder; renderList(); } });
 /* Reorder classes (John 2026-12-03): press and hold a class (about half a second), then drag it. Works with a finger on
    iPad and with the mouse on a PC. Classes move within their own day group (Mon / Wed, Tues / Thurs, ...). */
 const clDrag = { t: 0, el: null, on: false, x: 0, y: 0, id: null, justDropped: false };
@@ -1401,29 +1435,34 @@ const clDrag = { t: 0, el: null, on: false, x: 0, y: 0, id: null, justDropped: f
   const stop = () => { clearTimeout(clDrag.t); clDrag.t = 0; };
   list.addEventListener('pointerdown', e => {
     clDrag.justDropped = false;
-    const b = e.target.closest('[data-cid]'); if (!b || e.button > 0) return;
+    const b = e.target.closest('[data-cid]'); if (!b || e.button > 0 || e.target.closest('[data-mv]')) return;
     const c = classes.find(x => x.id === b.dataset.cid); if (!c || c.example) return;
     clDrag.el = b; clDrag.x = e.clientX; clDrag.y = e.clientY; clDrag.id = e.pointerId; stop();
     clDrag.t = setTimeout(() => {
       clDrag.on = true; b.classList.add('dragging'); list.classList.add('reordering');
       try { b.setPointerCapture(clDrag.id); } catch (er) {}
       if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {}
-    }, e.pointerType === 'mouse' ? 250 : 450);
+    }, clReorder ? 0 : e.pointerType === 'mouse' ? 200 : 300);
   });
   list.addEventListener('pointermove', e => {
     if (!clDrag.el) return;
-    if (!clDrag.on) { if (Math.hypot(e.clientX - clDrag.x, e.clientY - clDrag.y) > 8) { stop(); clDrag.el = null; } return; } // moved first = scrolling
+    if (!clDrag.on) { if (Math.hypot(e.clientX - clDrag.x, e.clientY - clDrag.y) > 12) { stop(); clDrag.el = null; } return; } // moved first = scrolling
     e.preventDefault();
-    const b = clDrag.el, under = document.elementFromPoint(e.clientX, e.clientY), t = under && under.closest('#clist [data-cid]');
-    if (!t || t === b || t.dataset.g !== b.dataset.g) return;
-    const r = t.getBoundingClientRect(), across = getComputedStyle(list).display === 'flex';
-    const after = across ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
-    t.parentNode.insertBefore(b, after ? t.nextSibling : t);
+    const b = clDrag.el;
+    // The class follows the finger. The class under the finger is found by position (the dragged one itself is ignored).
+    const t = [...list.querySelectorAll(`[data-cid][data-g="${b.dataset.g}"]`)].find(x => { if (x === b) return false; const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4; });
+    if (t) {
+      const r = t.getBoundingClientRect(), across = getComputedStyle(list).display === 'flex';
+      const after = across ? (Math.abs(r.top - b.getBoundingClientRect().top) > r.height / 2 ? e.clientY > r.top + r.height / 2 || e.clientX > r.left + r.width / 2 : e.clientX > r.left + r.width / 2) : e.clientY > r.top + r.height / 2;
+      const r0 = b.getBoundingClientRect();
+      if ((after ? t.nextSibling : t) !== b) { t.parentNode.insertBefore(b, after ? t.nextSibling : t); const r1 = b.getBoundingClientRect(); clDrag.x += r1.left - r0.left; clDrag.y += r1.top - r0.top; }
+    }
+    b.style.transform = `translate(${e.clientX - clDrag.x}px,${e.clientY - clDrag.y}px) scale(1.04)`;
   });
   const end = () => {
     stop(); const b = clDrag.el; clDrag.el = null; if (!b || !clDrag.on) return;
     clDrag.on = false; clDrag.justDropped = true; // swallows the click that ends this drag; the next press resets it
-    b.classList.remove('dragging'); list.classList.remove('reordering');
+    b.classList.remove('dragging'); b.style.transform = ''; list.classList.remove('reordering');
     const ids = [...list.querySelectorAll('[data-cid]')].map(x => x.dataset.cid);
     const before = classes.map(c => c.id).join();
     classes.sort((a, z) => ids.indexOf(a.id) - ids.indexOf(z.id));
@@ -1478,6 +1517,7 @@ function sheetHTML(c, syl) {
       days.forEach(i => {
         const v = vals[i] || '';
         const cls = `day${monthOf(i) === 1 ? ' m2' : ''}${isDue(k, syl, i) ? ' due' : ''}${inClass(s, i) ? '' : ' off'}`;
+        if (!inClass(s, i)) { h += `<td class="${cls}">${v ? `<span class="offv">${esc(k.kind === 'score' ? v : togLabel(k, v))}</span>` : ''}</td>`; return; }
         if (k.kind === 'score') h += `<td class="${cls}"><button type="button" class="cell sc${(p => p !== null && p < 60 ? ' lo' : '')(pct(v, catAt(c, k, i).outOf))}" data-i="${i}" id="c-${esc(s.id)}-${esc(k.id)}-${i}" aria-label="${esc(s.eng || s.kor)} ${esc(k.label)} day ${i + 1}" title="${esc(cellTitle(v, catAt(c, k, i)))}">${esc(v)}</button></td>`;
         else h += `<td class="${cls}"><button type="button" class="tog v-${esc(v)}" data-i="${i}" aria-label="${esc(s.eng || s.kor)} ${esc(k.label)} day ${i + 1}">${togLabel(k, v)}</button></td>`;
       });
@@ -1506,11 +1546,17 @@ let confirmLeave = null, confirmDelete = null;
 const hasMarks = c => c.students.some(s => Object.values(c.scores[s.id] || {}).some(v => (v || []).some(Boolean)));
 const dayOptions = sel => [...Array(NDAYS).keys()].map(i => `<option value="${i}" ${i === sel ? 'selected' : ''}>Day ${i + 1}</option>`).join('');
 function leaveTools(c, s) {
-  if (confirmLeave === s.id) return `<span class="confirm"><span>Last lesson before leaving:</span><select id="leaveDay-${esc(s.id)}" aria-label="Leaves from">${dayOptions(pickDay(c))}</select><button type="button" class="small primary" data-act="leave-yes">Mark as left</button><button type="button" class="small" data-act="leave-no">Cancel</button></span>`;
+  if (confirmLeave === s.id) return `<span class="confirm"><span>Gone from:</span><select id="leaveDay-${esc(s.id)}" aria-label="Leaves from">${dayOptions(pickDay(c))}</select><button type="button" class="small primary" data-act="leave-yes">Mark as left</button><button type="button" class="small" data-act="leave-no">Cancel</button></span>`;
   if (confirmDelete === s.id) return `<span class="confirm"><span>Delete ${esc(s.eng || s.kor || 'this student')} and all their scores for good?</span><button type="button" class="small danger" data-act="del-yes">Delete</button><button type="button" class="small" data-act="leave-no">Cancel</button></span>`;
   return hasLeft(s)
     ? `<button type="button" class="small" data-act="rejoin">Back in class</button><button type="button" class="small ghost" data-act="del-ask">Delete…</button>`
-    : `<button type="button" class="small" data-act="leave-ask">Left the class…</button><button type="button" class="small ghost" data-act="del-ask" title="Only for a student added by mistake">Delete…</button>`;
+    : `<button type="button" class="small ghost" data-act="del-ask" title="Only for a student added by mistake">Delete…</button>`;
+}
+/* "Left the class…" sits only beside + Note on the Day by day card (John 2026-12-04). */
+function leaveCardHTML(c, s) {
+  if (!s || hasLeft(s)) return '';
+  if (confirmLeave === s.id) return leaveTools(c, s);
+  return `<button type="button" class="small ghost leavebtn" data-act="leave-ask">Left the class…</button>`;
 }
 /* Students: add or remove, right under the class name (John 2026-12-01: easier to find than at the bottom). */
 /* Rename a student (John 2026-12-03): tap a name in the Students list, change English and/or Korean, Save. Scores stay. */
@@ -1533,7 +1579,7 @@ function studentsFoldHTML(c) {
   const inNow = c.students.filter(s => !hasLeft(s)).length;
   return `<details class="fold stufold" data-ui="students"${openAttr('students')}><summary><span class="fold-t">${L('👥 Students', '👥 학생')} (${inNow})</span> <span class="sumhint">${L('add, remove or rename', '추가 · 삭제 · 이름 바꾸기')}</span></summary>
     ${addStudentHTML(c)}
-    ${c.students.length ? `<div class="stulist">${c.students.map(s => `<div class="sturow" data-sid="${esc(s.id)}">${stuEdit === s.id ? `<form class="stuedit" data-stuedit="${esc(s.id)}"><input data-se="eng" value="${esc(s.eng || '')}" placeholder="English name" aria-label="English name" autocomplete="off"><input data-se="kor" value="${esc(s.kor || '')}" placeholder="${L('Korean name', '한글 이름')}" aria-label="${L('Korean name', '한글 이름')}" autocomplete="off"><button type="submit" class="primary small">${L('Save', '저장')}</button><button type="button" class="small" data-stueditx>${L('Cancel', '취소')}</button></form>` : `<button type="button" class="stuname" data-stueditbtn="${esc(s.id)}" title="${esc(L('Tap to change the name', '눌러서 이름 바꾸기'))}"><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <small>${esc(s.kor)}</small>` : ''} <span class="stupen" aria-hidden="true">✎</span>${hasLeft(s) ? ` <small class="leftag">${L('left after Day ' + (s.left + 1), (s.left + 1) + '회차 후 퇴원')}</small>` : ''}</button>`}<span class="stuacts">${leaveTools(c, s)}</span></div>`).join('')}</div>` : ''}
+    ${c.students.length ? `<div class="stulist">${c.students.map(s => `<div class="sturow" data-sid="${esc(s.id)}">${stuEdit === s.id ? `<form class="stuedit" data-stuedit="${esc(s.id)}"><input data-se="eng" value="${esc(s.eng || '')}" placeholder="English name" aria-label="English name" autocomplete="off"><input data-se="kor" value="${esc(s.kor || '')}" placeholder="${L('Korean name', '한글 이름')}" aria-label="${L('Korean name', '한글 이름')}" autocomplete="off"><button type="submit" class="primary small">${L('Save', '저장')}</button><button type="button" class="small" data-stueditx>${L('Cancel', '취소')}</button></form>` : `<button type="button" class="stuname" data-stueditbtn="${esc(s.id)}" title="${esc(L('Tap to change the name', '눌러서 이름 바꾸기'))}"><b>${esc(s.eng || s.kor)}</b>${s.eng && s.kor ? ` <small>${esc(s.kor)}</small>` : ''} <span class="stupen" aria-hidden="true">✎</span>${hasLeft(s) ? ` <small class="leftag">${L('gone from Day ' + (s.left + 1), (s.left + 1) + '회차부터 퇴원')}</small>` : ''}</button>`}<span class="stuacts">${leaveTools(c, s)}</span></div>`).join('')}</div>` : ''}
   </details>`;
 }
 function addStudentHTML(c) {
@@ -2175,7 +2221,7 @@ function noteBoxHTML(c, sid) {
   // Day by day: only the notes written for this lesson's date; the rest stay in Whole sheet.
   const shown = lines.map((l, j) => [l, j]).filter(([l]) => sheet || l === when || l.startsWith(when + ' ')), other = lines.length - shown.length;
   return `<div class="notebox${sheet ? ' nopen' : ''}" data-nsid="${esc(sid)}">
-    ${open ? '' : `<button type="button" class="small notetog" data-notetog>+ Note</button>`}
+    ${open ? (sheet ? '' : (s => confirmLeave === s?.id ? `<div class="noterow">${leaveCardHTML(c, s)}</div>` : '')(c.students.find(x => x.id === sid))) : `<div class="noterow"><button type="button" class="small notetog" data-notetog>+ Note</button>${sheet ? '' : leaveCardHTML(c, c.students.find(x => x.id === sid))}</div>`}
     <div class="chips"${open ? '' : ' hidden'} aria-label="Quick notes for ${esc(when)}">${NOTE_CHIPS.map(t => { const on = lines.includes(`${when} ${t}`); return `<button type="button" class="chip-btn" data-chip="${esc(t)}" aria-pressed="${on}">${on ? '✓ ' : '+ '}${esc(L(t, NOTE_KO[t]))}</button>`; }).join('')}</div>
     ${shown.length ? `<ul class="nlist">${shown.map(([l, j]) => `<li><span>${esc(noteShow(l))}</span><button type="button" data-delnote="${j}" aria-label="${L('Delete note: ', '메모 삭제: ')}${esc(noteShow(l))}">×</button></li>`).join('')}</ul>` : ''}
     ${other ? `<p class="nother"><button type="button" class="linkbtn" data-gonotes="${esc(sid)}">${L(`${other} note${other === 1 ? '' : 's'} on other days (Whole sheet) ›`, `다른 날 메모 ${other}개 (전체 시트) ›`)}</button></p>` : ''}
@@ -2291,24 +2337,37 @@ document.addEventListener('click', async e => {
   m.innerHTML = (w ? L(`Opened TOPIA's Weekly Report with ${n} student${n > 1 ? 's' : ''}. If the boxes don't fill by themselves, tap your <b>TOPIA Helper</b> bookmark there. Check, then press Save.`, `TOPIA Weekly Report를 학생 ${n}명 점수와 함께 열었습니다. 칸이 저절로 채워지지 않으면 거기서 <b>TOPIA Helper</b> 북마크를 누르세요. 확인한 뒤 Save를 누르세요.`) : L(`Allow pop-ups, or open <a href="https://www.topiaenglishzone.co.kr/doonsan/class/weekly-report" target="_blank" rel="noopener">TOPIA's Weekly Report ↗</a>.`, `팝업을 허용하거나 <a href="https://www.topiaenglishzone.co.kr/doonsan/class/weekly-report" target="_blank" rel="noopener">TOPIA Weekly Report ↗</a>를 여세요.`));
   m.hidden = false;
 });
-/* Weekly report - All: every class with a lesson on the same date as the day on screen (so it works after class
-   or on a day with no class), plus, when that date is today, every class marked or meeting today. */
+/* Sending several classes at once (John 2026-12-04): Mon / Wed set, Tues / Thurs set, or all classes.
+   Each class goes at its lesson on the date on screen, else its latest lesson before that date, else the lesson it opens on. */
 const lessonOnMD = (x, md) => md ? [...Array(NDAYS).keys()].find(k => dateFor(x, k) === md) : undefined;
-function wrAllPool(c) {
-  const t0 = todayMD(), d0 = dateFor(c, pickDay(c)) || t0;
-  return classes.filter(x => !x.example && (x === c || lessonOnMD(x, d0) !== undefined || (d0 === t0 && todaysClasses(c).includes(x))));
+const BATCH = [['mw', 'Mon / Wed', '월 / 수'], ['tt', 'Tues / Thurs', '화 / 목'], ['all', 'All classes', '모든 반']];
+function batchClasses(set) { const d = { mw: 'Mon / Wed', tt: 'Tues / Thurs' }[set]; return classes.filter(x => !x.example && (!d || x.days === d)); }
+function mdAsDate(x, md) {
+  const [m, d] = String(md || '').split('/').map(Number); if (!m || !d) return null;
+  const st = x.start ? new Date(x.start + 'T00:00') : new Date(); const y = st.getFullYear() + (x.start && m < st.getMonth() + 1 ? 1 : 0);
+  return new Date(y, m - 1, d);
+}
+function batchDay(x, c, d0) {
+  if (x === c) return pickDay(c);
+  let j = lessonOnMD(x, d0); if (j !== undefined) return j;
+  const ref = mdAsDate(c, d0);
+  if (ref) for (let k = 0; k < NDAYS; k++) { const dt = mdAsDate(x, dateFor(x, k)); if (dt && dt <= ref) j = k; }
+  return j !== undefined ? j : pickDay(x);
+}
+function batchPool(c, set) { const d0 = dateFor(c, pickDay(c)) || todayMD(); return batchClasses(set).map(x => ({ x, j: batchDay(x, c, d0) })); }
+/* The choice buttons: a set only shows when it has a class; "All" shows when there are 2+ classes. */
+function batchBtnsHTML(attr) {
+  const n = classes.filter(x => !x.example).length; if (n < 2) return '';
+  return `<span class="batch"><span class="hint">${L('Send several:', '여러 반 보내기:')}</span>${BATCH.filter(([k]) => k === 'all' || batchClasses(k).length).map(([k, en, ko]) => `<button type="button" class="small" ${attr} data-grp="${k}">${L(en, ko)}${k === 'all' ? '' : ` <small>(${batchClasses(k).length})</small>`}</button>`).join('')}</span>`;
 }
 // All of today's classes in one go: the Weekly Report opens with a queue; TOPIA Helper fills them one by one (the teacher saves each).
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="topiaall"]'); if (!b) return;
-  const m = b.parentNode.querySelector('.topiamsg');
-  const t0 = todayMD(), here = cur(), d0 = dateFor(here, pickDay(here)) || t0, items = wrAllPool(here).map(c => {
+  const m = (b.closest('.topiarow') || b.parentNode).querySelector('.topiamsg');
+  const t0 = todayMD(), here = cur(), set = b.dataset.grp || 'all', items = batchPool(here, set).map(({ x: c, j: i }) => {
     if (c === here && !markedToday(c)) { touchDay(c, pickDay(c)); keep(c); }
-    // the day on screen; else the lesson on the same date; else the day marked today / today's lesson / the last marked day
-    let i = c === here ? pickDay(c) : lessonOnMD(c, d0);
-    if (i === undefined) i = markedToday(c) ? c.marked.day : lessonOnMD(c, t0); if (i === undefined) i = Math.max(0, lastMarked(c));
     return JSON.parse(topiaPayload(c, i, dateFor(c, i) || (meetsToday(c) || markedToday(c) ? t0 : '')).slice(10)); }).filter(x => x.rows.length);
-  if (!items.length) { m.hidden = false; m.textContent = L(`No scores yet in the classes on ${d0}.`, `${d0} 수업 반에 아직 점수가 없습니다.`); return; }
+  if (!items.length) { m.hidden = false; m.textContent = L('No scores yet in those classes for this lesson.', '그 반들에는 이 수업 점수가 아직 없습니다.'); return; }
   const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(items)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const w = openTopia('https://www.topiaenglishzone.co.kr/doonsan/class/weekly-report#gs-topia-all=' + b64);
   m.hidden = false;
@@ -2945,10 +3004,10 @@ function dayHTML(c, syl) {
       else h += `<button type="button" class="scorebtn" data-pad="${i}">${v ? esc(v) + (k.outOf && /^\d+(\.\d+)?$/.test(v) ? `<small>/${k.outOf} · ${round(pct(v, k.outOf))}%</small>` : '') : '<small>Tap to score</small>'}</button>`;
       h += '</div>';
     });
-    h += `<div class="dnote"><span class="lab">Notes</span>${noteBoxHTML(c, s.id)}</div>${open ? `<div class="cardfoot"><button type="button" class="small" data-act="report">📄 Report</button>${leaveTools(c, s)}</div>` : ''}<button type="button" class="linkbtn morebtn" data-more aria-expanded="${open}">${open ? 'Less ▴' : `More for ${esc(s.eng || s.kor)}${extra ? ` (${extra})` : ''} ▾`}</button></article>`;
+    h += `<div class="dnote"><span class="lab">Notes</span>${noteBoxHTML(c, s.id)}</div>${open ? `<div class="cardfoot"><button type="button" class="small" data-act="report">📄 Report</button></div>` : ''}<button type="button" class="linkbtn morebtn" data-more aria-expanded="${open}">${open ? 'Less ▴' : `More for ${esc(s.eng || s.kor)}${extra ? ` (${extra})` : ''} ▾`}</button></article>`;
   });
   h += '</div>';
-  h += `<div class="topiarow"><button type="button" class="small" data-act="topia" title="Opens TOPIA\'s Weekly Report with this day\'s scores filled in by TOPIA Helper">⇪ Weekly report - Single</button>${wrAllPool(c).length > 1 ? `<button type="button" class="small" data-act="topiaall" title="Every class with a lesson on this day's date, one after another: TOPIA Helper fills each, you check and press Save">⇪ Weekly report - All</button>` : ''}<button type="button" class="info" data-info="topiahelp" aria-label="How to send scores to TOPIA">ⓘ</button>${hwTarget(c) || shTarget(c) ? `<button type="button" class="small" data-act="hwpaste">⇩ Paste online homework</button>` : ''}<span class="topiamsg hint" hidden></span>
+  h += `<div class="topiarow"><button type="button" class="small" data-act="topia" title="Opens TOPIA\'s Weekly Report with this day\'s scores filled in by TOPIA Helper">⇪ Weekly report - Single</button>${batchBtnsHTML('data-act="topiaall"')}<button type="button" class="info" data-info="topiahelp" aria-label="How to send scores to TOPIA">ⓘ</button>${hwTarget(c) || shTarget(c) ? `<button type="button" class="small" data-act="hwpaste">⇩ Paste online homework</button>` : ''}<span class="topiamsg hint" hidden></span>
     <div class="hint infotext" id="topiahelp" hidden>${window.gsKO ? `<b>⇪ 주간 보고서 - 한 반</b>을 누르세요 (<a href="https://www.topiaenglishzone.co.kr/doonsan/class/weekly-report" target="_blank" rel="noopener">TOPIA Weekly Report ↗</a>가 열립니다). 칸이 아직 안 채워졌으면 TOPIA에서 <b>📒 TOPIA Helper</b> 북마크를 누르고, 확인한 뒤 Save를 누르세요. 점수는 TOPIA 만점에 맞춰 환산됩니다 (8/9 → 89/100).${hwTarget(c) || shTarget(c) ? `<br><br><b>온라인 숙제:</b> TOPIA 아무 페이지에서 TOPIA Helper → <b>온라인 숙제 → 성적표</b>를 누르세요. 통과한 단어 유닛과 쉐도잉이 자동으로 체크됩니다 (iPad에서는 여기서 <b>온라인 숙제 붙여넣기</b>). 단어 통과 = Word Study와 Matching Game 완료, 그리고 테스트 1–3 각각 80% 이상 또는 테스트 5개 모두 완료.` : ''}<br><br>북마크가 아직 없나요? 기기마다 한 번 <a href="https://disconnekted.github.io/Class-tools/topia-helper.html" target="_blank" rel="noopener">TOPIA Helper 설정</a>을 하세요.` : `Tap <b>Weekly report - Single</b> (it opens <a href="https://www.topiaenglishzone.co.kr/doonsan/class/weekly-report" target="_blank" rel="noopener">TOPIA's Weekly Report ↗</a>). On TOPIA, tap your <b>📒 TOPIA Helper</b> bookmark if the boxes aren't filled yet, check them and press Save. Scores go in as a share of TOPIA's totals (8/9 → 89/100).${hwTarget(c) || shTarget(c) ? `<br><br><b>Online homework:</b> on any TOPIA page tap TOPIA Helper → <b>Online homework</b>. The gradesheet ticks passed word units and shadowing by itself (on iPad, tap <b>Paste online homework</b> here). Words pass = Word Study and Matching Game done, plus tests 1–3 each 80% or more, or all 5 tests done.` : ''}<br><br>No bookmark yet? <a href="https://disconnekted.github.io/Class-tools/topia-helper.html" target="_blank" rel="noopener">Set up TOPIA Helper</a> once on each device.`}</div></div>`;
   if (away.length) h += `<p class="hint">Not in this class on Day ${i + 1}: ${away.map(s => `${esc(s.eng || s.kor)} (${esc(statusText(s))})`).join(', ')}. Use Whole sheet to bring a student back.</p>`;
   return h;
@@ -3189,7 +3248,7 @@ main.addEventListener('submit', e => {
 
   const KO = {
     'Korean name': '한국 이름', 'English name': '영어 이름', 'Move up': '위로', 'Move down': '아래로', 'Done': '완료', 'Hide student options': '학생 옵션 닫기',
-    'Last lesson before leaving:': '떠나기 전 마지막 수업:', 'Leaves from': '떠나는 회차', 'Mark as left': '퇴원 처리', 'Back in class': '다시 수업 참여', 'Left the class…': '퇴원…', 'Delete…': '삭제…',
+    'Gone from:': '퇴원 시작:', 'Leaves from': '떠나는 회차', 'Mark as left': '퇴원 처리', 'Back in class': '다시 수업 참여', 'Left the class…': '퇴원…', 'Delete…': '삭제…',
     'Only for a student added by mistake': '실수로 추가한 학생에게만', 'One-page report for this student': '이 학생의 한 장 보고서', '📄 Report': '📄 학생 리포트',
     'Class': '학급', 'Gradesheet': '성적표', 'My classes': '내 반', '+ Add students': '+ 학생 추가', 'Import': '가져오기', 'Choose file': '파일 선택',
     '+ Add a class by hand': '+ 반 직접 추가', 'Copy students': '학생 복사', '← Back to Class Prep': '← Class Prep으로 돌아가기', 'Saved on this device': '이 기기에 저장됨', 'Saved on this computer': '이 기기에 저장됨', '⋯ More': '⋯ 더보기',
@@ -3224,7 +3283,7 @@ main.addEventListener('submit', e => {
     'Handed in ✓ ✗': '제출 ✓ ✗', '○ △ ✗': '○ △ ✗', 'Attendance ✓ L A': '출석 ✓ L A',
     'then tap anyone late or absent ': '그다음 지각·결석 학생을 누르세요 ',
     'Scores are saved on this device as you type. Now and then use ⋯ More → Back up to keep a copy.': '점수는 입력하는 대로 이 기기에 저장됩니다. 가끔 ⋯ 더보기 → 백업으로 사본을 남겨 두세요.',
-    "📥 Set up on a computer? Receive your classes": "📥 컴퓨터에서 설정했나요? 반 받기", "Undo the last change (Ctrl+Z)": "마지막 변경 되돌리기 (Ctrl+Z)", "Open the Name Tag Generator": "이름표 만들기 열기", "Remove every class from this device": "이 기기의 모든 반 지우기", "Open the class that meets today when the gradesheet starts": "성적표를 열면 오늘 수업 반이 바로 열림", "Copy every class and student so you can paste them into the Name Tag Generator": "모든 반과 학생을 복사해 이름표 만들기에 붙여 넣기", "Save every class to a file you keep": "모든 반을 파일로 저장해 보관", "Load classes from a backup file": "백업 파일에서 반 불러오기", "Move your classes to an iPad with a QR code or link": "QR 코드나 링크로 반을 iPad로 옮기기", "Scan the code from the computer to get its classes": "컴퓨터 화면의 코드를 스캔해 반 받기", "View": "보기", "Column name": "항목 이름", "Points the test is out of. Scores then show as % with the score chart.": "시험 만점. 점수가 점수표에 맞춰 %로 나옵니다.", "Remove this column": "이 항목 삭제", "Everyone here gets full marks for what is done today: attendance, participation and anything due today. Boxes you already filled stay as they are.": "출석한 학생 모두 오늘 항목(출석, 참여도, 오늘 마감 항목)에 만점을 받습니다. 이미 채운 칸은 그대로 둡니다.", "Empty every box for this day, for every student. Tap twice to confirm.": "이날 모든 학생의 칸을 비웁니다. 두 번 눌러 확인하세요.", "New note": "새 메모", "Opens TOPIA's Weekly Report with this day's scores filled in by TOPIA Helper": "이날 점수를 TOPIA Helper가 채우도록 TOPIA Weekly Report를 엽니다", "How to send scores to TOPIA": "TOPIA로 점수 보내는 방법", "English name": "영어 이름", "Korean name": "한국어 이름", "Anything about the class as a whole: books handed back, test dates moved, seating…": "반 전체에 관한 메모: 책 반납, 시험 날짜 변경, 자리 배치…", "Enlarge the preview of the blank sheet": "빈 양식 미리보기 크게 보기", "Enlarge the preview of the sheet with scores": "점수 포함 미리보기 크게 보기", "One page per student: scores, averages and notes": "학생마다 한 장: 점수, 평균, 메모", "No backup yet: tap to save a copy": "아직 백업이 없습니다: 눌러서 사본 저장", "Every class with a lesson on this day's date, one after another: TOPIA Helper fills each, you check and press Save": "이 회차 날짜에 수업한 반을 차례로: TOPIA Helper가 채우고, 확인한 뒤 Save를 누르세요", "W word test · U unit test (word test) · M monthly test · E essay · P presentation/debate": "W 단어 시험 · U 단원 평가(단어 시험) · M 월말 평가 · E 에세이 · P 발표/토론", "+ Add": "+ 추가", "# Slack": "# 슬랙", "Paste online homework": "온라인 숙제 붙여넣기", "Switch": "전환", "Download cancelled.": "다운로드를 취소했습니다.", "Getting it ready…": "준비 중…", "Getting the pages ready to print…": "인쇄할 페이지 준비 중…", "Print dialog opened.": "인쇄 창을 열었습니다.", "Could not save your name online. Check the internet and try again.": "이름을 온라인에 저장하지 못했습니다. 인터넷을 확인하고 다시 시도하세요.", "No students to copy yet": "아직 복사할 학생이 없습니다", "Paste a class list into the box first.": "먼저 반 명단을 칸에 붙여 넣으세요.", "Selected in the paste box: press Ctrl+C": "붙여넣기 칸에서 선택됨: Ctrl+C를 누르세요", "Selected: press Copy": "선택됨: 복사를 누르세요", "No scores on this day yet.": "이날은 아직 점수가 없습니다.", "Copied": "복사됨", "Copy": "복사", "✓ Copied": "✓ 복사됨", "New class": "새 반", "New column": "새 항목", "No marks have been entered yet.": "아직 입력한 점수가 없습니다.", "No subject yet": "아직 과목 없음", "Nothing marked yet": "아직 표시 없음", "Nothing to fill: every box for today already has a mark.": "채울 칸이 없습니다: 오늘 칸이 모두 채워져 있습니다.", "Pick the subject to set the columns.": "과목을 고르면 항목이 정해집니다.", "Point the camera at the code on the computer screen.": "카메라를 컴퓨터 화면의 코드에 대세요.", "Kept as extra columns so their marks aren’t lost:": "점수가 사라지지 않도록 추가 항목으로 남김:", "Moves across:": "그대로 옮겨짐:", "Stays the same:": "그대로 유지:", "Removed (they were empty):": "삭제됨 (비어 있었음):", "☁ Saved online": "☁ 온라인에 저장됨", "⚠ Could not reach the online save": "⚠ 온라인 저장에 연결하지 못했습니다", "⚠ Not saved yet. Check the internet": "⚠ 아직 저장 안 됨. 인터넷을 확인하세요", "⚠ That file is not a gradesheet backup": "⚠ 성적표 백업 파일이 아닙니다", "⚠ That link is damaged. Send it again.": "⚠ 링크가 손상됐습니다. 다시 보내세요.", "⚠ View only: ask the owner for edit access to save": "⚠ 보기 전용: 저장하려면 소유자에게 편집 권한을 요청하세요", "Add a class first, then send it to your iPad.": "먼저 반을 추가한 뒤 iPad로 보내세요.", "Copy the link and email it to yourself, then open the email on the iPad and tap the link.": "링크를 복사해 나에게 이메일로 보낸 뒤, iPad에서 이메일을 열고 링크를 누르세요.", "Send to iPad": "iPad로 보내기", "Not now": "나중에", "Left the class…": "퇴원…", "Delete…": "삭제…", "Back in class": "다시 수강", "Only for a student added by mistake": "잘못 추가한 학생만", "Move up": "위로", "Move down": "아래로", "Last lesson before leaving:": "마지막 수업:", "Leaves from": "퇴원일", "New today": "오늘 합류", "Joined this day": "이 회차 합류", "Zoom out": "축소", "Zoom in": "확대", "Previous code": "이전 코드", "Next code": "다음 코드", "What to send": "보낼 내용", "Day 1 date": "1회차 날짜", "Printing straight from the page is blocked inside claude.ai, so the PDF was saved instead: open it and print. (The standalone gradesheet.html prints directly.)": "claude.ai 안에서는 바로 인쇄할 수 없어 PDF로 저장했습니다: 열어서 인쇄하세요. (내려받은 gradesheet.html은 바로 인쇄됩니다.)", "Not found: keep the \"files\" folder next to gradesheet.html.": "찾을 수 없음: \"files\" 폴더를 gradesheet.html 옆에 두세요.", "Blank gradesheet": "빈 성적표", "Online homework": "온라인 숙제", "both semesters": "두 학기"
+    "📥 Set up on a computer? Receive your classes": "📥 컴퓨터에서 설정했나요? 반 받기", "Undo the last change (Ctrl+Z)": "마지막 변경 되돌리기 (Ctrl+Z)", "Open the Name Tag Generator": "이름표 만들기 열기", "Remove every class from this device": "이 기기의 모든 반 지우기", "Open the class that meets today when the gradesheet starts": "성적표를 열면 오늘 수업 반이 바로 열림", "Copy every class and student so you can paste them into the Name Tag Generator": "모든 반과 학생을 복사해 이름표 만들기에 붙여 넣기", "Save every class to a file you keep": "모든 반을 파일로 저장해 보관", "Load classes from a backup file": "백업 파일에서 반 불러오기", "Move your classes to an iPad with a QR code or link": "QR 코드나 링크로 반을 iPad로 옮기기", "Scan the code from the computer to get its classes": "컴퓨터 화면의 코드를 스캔해 반 받기", "View": "보기", "Column name": "항목 이름", "Points the test is out of. Scores then show as % with the score chart.": "시험 만점. 점수가 점수표에 맞춰 %로 나옵니다.", "Remove this column": "이 항목 삭제", "Everyone here gets full marks for what is done today: attendance, participation and anything due today. Boxes you already filled stay as they are.": "출석한 학생 모두 오늘 항목(출석, 참여도, 오늘 마감 항목)에 만점을 받습니다. 이미 채운 칸은 그대로 둡니다.", "Empty every box for this day, for every student. Tap twice to confirm.": "이날 모든 학생의 칸을 비웁니다. 두 번 눌러 확인하세요.", "New note": "새 메모", "Opens TOPIA's Weekly Report with this day's scores filled in by TOPIA Helper": "이날 점수를 TOPIA Helper가 채우도록 TOPIA Weekly Report를 엽니다", "How to send scores to TOPIA": "TOPIA로 점수 보내는 방법", "English name": "영어 이름", "Korean name": "한국어 이름", "Anything about the class as a whole: books handed back, test dates moved, seating…": "반 전체에 관한 메모: 책 반납, 시험 날짜 변경, 자리 배치…", "Enlarge the preview of the blank sheet": "빈 양식 미리보기 크게 보기", "Enlarge the preview of the sheet with scores": "점수 포함 미리보기 크게 보기", "One page per student: scores, averages and notes": "학생마다 한 장: 점수, 평균, 메모", "No backup yet: tap to save a copy": "아직 백업이 없습니다: 눌러서 사본 저장", "Every class with a lesson on this day's date, one after another: TOPIA Helper fills each, you check and press Save": "이 회차 날짜에 수업한 반을 차례로: TOPIA Helper가 채우고, 확인한 뒤 Save를 누르세요", "W word test · U unit test (word test) · M monthly test · E essay · P presentation/debate": "W 단어 시험 · U 단원 평가(단어 시험) · M 월말 평가 · E 에세이 · P 발표/토론", "+ Add": "+ 추가", "# Slack": "# 슬랙", "Paste online homework": "온라인 숙제 붙여넣기", "Switch": "전환", "Download cancelled.": "다운로드를 취소했습니다.", "Getting it ready…": "준비 중…", "Getting the pages ready to print…": "인쇄할 페이지 준비 중…", "Print dialog opened.": "인쇄 창을 열었습니다.", "Could not save your name online. Check the internet and try again.": "이름을 온라인에 저장하지 못했습니다. 인터넷을 확인하고 다시 시도하세요.", "No students to copy yet": "아직 복사할 학생이 없습니다", "Paste a class list into the box first.": "먼저 반 명단을 칸에 붙여 넣으세요.", "Selected in the paste box: press Ctrl+C": "붙여넣기 칸에서 선택됨: Ctrl+C를 누르세요", "Selected: press Copy": "선택됨: 복사를 누르세요", "No scores on this day yet.": "이날은 아직 점수가 없습니다.", "Copied": "복사됨", "Copy": "복사", "✓ Copied": "✓ 복사됨", "New class": "새 반", "New column": "새 항목", "No marks have been entered yet.": "아직 입력한 점수가 없습니다.", "No subject yet": "아직 과목 없음", "Nothing marked yet": "아직 표시 없음", "Nothing to fill: every box for today already has a mark.": "채울 칸이 없습니다: 오늘 칸이 모두 채워져 있습니다.", "Pick the subject to set the columns.": "과목을 고르면 항목이 정해집니다.", "Point the camera at the code on the computer screen.": "카메라를 컴퓨터 화면의 코드에 대세요.", "Kept as extra columns so their marks aren’t lost:": "점수가 사라지지 않도록 추가 항목으로 남김:", "Moves across:": "그대로 옮겨짐:", "Stays the same:": "그대로 유지:", "Removed (they were empty):": "삭제됨 (비어 있었음):", "☁ Saved online": "☁ 온라인에 저장됨", "⚠ Could not reach the online save": "⚠ 온라인 저장에 연결하지 못했습니다", "⚠ Not saved yet. Check the internet": "⚠ 아직 저장 안 됨. 인터넷을 확인하세요", "⚠ That file is not a gradesheet backup": "⚠ 성적표 백업 파일이 아닙니다", "⚠ That link is damaged. Send it again.": "⚠ 링크가 손상됐습니다. 다시 보내세요.", "⚠ View only: ask the owner for edit access to save": "⚠ 보기 전용: 저장하려면 소유자에게 편집 권한을 요청하세요", "Add a class first, then send it to your iPad.": "먼저 반을 추가한 뒤 iPad로 보내세요.", "Copy the link and email it to yourself, then open the email on the iPad and tap the link.": "링크를 복사해 나에게 이메일로 보낸 뒤, iPad에서 이메일을 열고 링크를 누르세요.", "Send to iPad": "iPad로 보내기", "Not now": "나중에", "Left the class…": "퇴원…", "Delete…": "삭제…", "Back in class": "다시 수강", "Only for a student added by mistake": "잘못 추가한 학생만", "Move up": "위로", "Move down": "아래로", "Leaves from": "퇴원일", "New today": "오늘 합류", "Joined this day": "이 회차 합류", "Zoom out": "축소", "Zoom in": "확대", "Previous code": "이전 코드", "Next code": "다음 코드", "What to send": "보낼 내용", "Day 1 date": "1회차 날짜", "Printing straight from the page is blocked inside claude.ai, so the PDF was saved instead: open it and print. (The standalone gradesheet.html prints directly.)": "claude.ai 안에서는 바로 인쇄할 수 없어 PDF로 저장했습니다: 열어서 인쇄하세요. (내려받은 gradesheet.html은 바로 인쇄됩니다.)", "Not found: keep the \"files\" folder next to gradesheet.html.": "찾을 수 없음: \"files\" 폴더를 gradesheet.html 옆에 두세요.", "Blank gradesheet": "빈 성적표", "Online homework": "온라인 숙제", "both semesters": "두 학기"
   };
   const RULES = [
     [/^Day (\d+)$/, '$1회차'], [/^Delete all (\d+) classes\?$/, '반 $1개를 모두 삭제할까요?'], [/^Deleted all (\d+) classes\.$/, '반 $1개를 모두 삭제했습니다.'], [/^Day 1 date also set for (?:both )?(.+)\.$/, '$1에도 1회차 날짜를 적용했습니다.'], [/^📅 Opened$/, '📅 열림:'], [/^, today's class\.$/, ' (오늘 수업 반)'], [/^↩ Back to (.+)$/, '↩ $1(으)로 돌아가기'], [/^(.+): (\d+) new students?(?:, (\d+) already there)?\. Check the subject and Day 1 date under Details\.$/, (m, c, a, b) => `${c}: 새 학생 ${a}명${b ? `, 기존 ${b}명` : ''}. 세부 정보에서 과목과 1회차 날짜를 확인하세요.`], [/^(\d+) new students? in (\d+) classes\. Check the subject and Day 1 date under Details\.$/, '$2개 반에 새 학생 $1명. 세부 정보에서 과목과 1회차 날짜를 확인하세요.'],
@@ -3863,7 +3922,7 @@ function hwSylHTML(c, h, i, r) {
       <tr><td class="k">Class Date</td><td>${esc(dateIso || dateFor(c, i) || L('Set the Day 1 date (✎ Details)', '1회차 날짜를 정하세요 (✎ 세부 정보)'))}</td></tr>
     </table></div>
     <p class="hint">${!y ? L("No school syllabus for this class: type this lesson's homework, or use My homework.", '이 반은 학교 강의계획서가 없습니다: 이번 수업 숙제를 직접 쓰거나 내 숙제를 쓰세요.') : !HCUR.day ? L('This is a catch-up lesson, so there is no syllabus homework to copy.', '보충 수업이라 복사할 강의계획서 숙제가 없습니다.') : r.cp ? L(`Copied from your ${y.src} · Day ${HCUR.day}. Edit anything before sending.`, `${y.src} ${HCUR.day}회차에서 복사했습니다. 보내기 전에 고치세요.`) : L(`Tap Copy from Syllabus to fill the empty boxes from your ${y.src} (Day ${HCUR.day}), or type your own.`, `강의계획서에서 복사를 누르면 ${y.src} ${HCUR.day}회차 숙제로 빈 칸을 채웁니다. 직접 써도 됩니다.`)}</p>
-    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear all', '모두 지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button><button type="button" data-hw="sendall">${dateFor(c, i) === todayMD() || !dateFor(c, i) ? L("All today's classes", '오늘 수업 반 모두') : L(`All classes on ${dateFor(c, i)}`, `${dateFor(c, i)} 수업 반 모두`)}</button></div>
+    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear all', '모두 지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button>${typeof batchBtnsHTML === 'function' ? batchBtnsHTML('data-hw="sendall"') : ''}</div>
     ${sentNote}<p class="hint hwmsg" hidden></p>
   </div>`;
 }
@@ -3872,19 +3931,19 @@ function hwEvHTML(c, h, i) {
   const days = [...Array(NDAYS).keys()].filter(j => j <= i && hasHw(c, j)).reverse();
   let d = hwEvDay[c.id]; if (d === undefined || !days.includes(d)) d = days.find(j => j < i); if (d === undefined) d = days[0];
   const r = d === undefined ? null : hrec(c, d), cols = r ? hwCols(r) : [], kids = c.students.filter(s => inClass(s, i));
-  const txt = r ? cols.map(k => `<tr><td class="k">${esc(k)}</td><td>${esc(r.v[k] || r.o[k] || '')}</td></tr>`).join('') : '';
-  const cell = (s, k) => { const m = r.m[s.id + '|' + k] || ''; return `<button type="button" class="hwcell${m === 'O' ? ' o' : m === '△' ? ' t' : m === 'X' ? ' x' : ''}" data-hw="mk" data-k="${esc(s.id + '|' + k)}" aria-label="${esc((s.eng || s.kor) + ', ' + k)}">${m || L('Select', '선택')}</button>`; };
+  const txt = r ? cols.map(k => `<tr><td class="k">${esc(noKo(k) || k)}</td><td>${esc(noKo(r.v[k] || r.o[k] || ''))}</td></tr>`).join('') : '';
+  const cell = (s, k) => { const m = r.m[s.id + '|' + k] || ''; return `<button type="button" class="hwcell${m === 'O' ? ' o' : m === '△' ? ' t' : m === 'X' ? ' x' : ''}" data-hw="mk" data-k="${esc(s.id + '|' + k)}" aria-label="${esc((s.eng || s.kor) + ', ' + (noKo(k) || k))}">${m || L('Select', '선택')}</button>`; };
   return `<div class="tp">
     <div class="tphead"><p class="tptitle">Homework</p></div>
     <p style="margin:0"><b>Class Name : ${esc(c.name)}</b></p>
     <div class="tphead"><label for="hwevday"><b>Day</b></label>${days.length ? `<select id="hwevday">${days.map(j => `<option value="${j}"${j === d ? ' selected' : ''}>Day${j + 1} (${esc(dateFor(c, j))})</option>`).join('')}</select>` : `<span class="hint">${L('No homework written yet. Add it on the Syllabus tab.', '아직 쓴 숙제가 없습니다. 진도와 과제 탭에서 추가하세요.')}</span>`}</div>
     ${r ? `<p class="hwsub">Homework</p><table class="hwtxt">${txt}</table>
     <p class="hwsub">Homework Evaluation</p>
-    <div class="ev-head"><div class="cls"><b>${esc(c.name)}</b> Class<small>${kids.length} ${L('students', '명')} · ${esc(dateFor(c, d))}</small></div><div class="ev-btns"><button type="button" class="reset" data-hw="evreset">초기화</button><button type="button" class="all" data-hw="evall">전원 완료</button></div></div>
-    <div class="hwscroll"><table class="ev"><thead><tr><th>No.</th><th>Name</th>${cols.map(k => `<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>
-      <tr class="bulk"><td></td><td></td>${cols.map(k => `<td><button type="button" data-hw="colall" data-k="${esc(k)}">일괄변경</button></td>`).join('')}</tr>
+    <div class="ev-head"><div class="cls"><b>${esc(c.name)}</b> Class<small>${kids.length} ${L('students', '명')} · ${esc(dateFor(c, d))}</small></div><div class="ev-btns"><button type="button" class="reset" data-hw="evreset">${L('Reset', '초기화')}</button><button type="button" class="all" data-hw="evall">${L('All done', '전원 완료')}</button></div></div>
+    <div class="hwscroll"><table class="ev"><thead><tr><th>No.</th><th>Name</th>${cols.map(k => `<th>${esc(noKo(k) || k)}</th>`).join('')}</tr></thead><tbody>
+      <tr class="bulk"><td></td><td></td>${cols.map(k => `<td><button type="button" data-hw="colall" data-k="${esc(k)}">${L('All O', '일괄변경')}</button></td>`).join('')}</tr>
       ${kids.map((s, j) => `<tr><td>${j + 1}</td><td class="nm">${esc(s.eng || s.kor)}${s.eng && s.kor ? `<br><small>(${esc(s.kor)})</small>` : ''}</td>${cols.map(k => `<td>${cell(s, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="hint">${L('Tap a cell: Select → O → △ → X → Select. 일괄변경 sets the whole column to O; 전원 완료 sets everything to O.', '칸을 누르면 선택 → O → △ → X → 선택 순으로 바뀝니다. 일괄변경은 그 열 전체를 O로, 전원 완료는 모두 O로 바꿉니다.')}</p>
+    <p class="hint">${L('Tap a cell: Select → O → △ → X → Select. All O sets the whole column to O; All done sets everything to O.', '칸을 누르면 선택 → O → △ → X → 선택 순으로 바뀝니다. 일괄변경은 그 열 전체를 O로, 전원 완료는 모두 O로 바꿉니다.')}</p>
     <div class="tpfoot"><button type="button" data-hw="evreset">${L('Cancel', '취소')}</button><button type="button" class="save" data-hw="sendev"${cols.length && kids.length ? '' : ' disabled'}>${L('Send to TOPIA', 'TOPIA로 보내기')}</button></div>
     ${r.sh ? `<p class="hwnote">${L(`Sent ${new Date(r.sh).toLocaleString()}: TOPIA's Homework page opened. Tap your <b>TOPIA Helper</b> bookmark and <b>⇪ Homework check upload</b>: it opens Register for ${esc(c.name)} Day${d + 1} and fills it. Check, then press Save.`, `${new Date(r.sh).toLocaleString()}에 보냄: TOPIA 숙제 페이지가 열렸습니다. <b>TOPIA Helper</b> 북마크 → <b>⇪ 숙제 검사 업로드</b>를 누르면 ${esc(c.name)} Day${d + 1} Register를 열고 채웁니다. 확인 후 Save를 누르세요.`)}</p>` : ''}` : ''}
     <p class="hint hwmsg" hidden></p>
@@ -3979,17 +4038,15 @@ document.addEventListener('click', async e => {
     // A class with nothing written yet gets its homework copied from the syllabus first (empty boxes only).
     // John 2026-12-04: it only sent one class when no other class met today (e.g. writing homework after class or on another day).
     // Now: every class with a lesson on the same date as the lesson on screen, plus today's classes when that date is today.
-    const t0 = todayMD(), d0 = dateFor(c, i), skipped = [];
-    const lessonOn = (x, md) => [...Array(NDAYS).keys()].find(k => dateFor(x, k) === md);
-    const pool = classes.filter(x => !x.example && (x === c || lessonOn(x, d0) !== undefined || (d0 === t0 && typeof todaysClasses === 'function' && todaysClasses(c).includes(x))));
-    const list = pool.map(x => {
-      let j = x === c ? i : lessonOn(x, d0); if (j === undefined) j = lessonOn(x, t0); if (j === undefined) j = pickDay(x);
+    // John 2026-12-04 (later): a choice of Mon / Wed set, Tues / Thurs set, or all classes (batchPool in ipad.html).
+    const skipped = [];
+    const list = batchPool(c, b.dataset.grp || 'all').map(({ x, j }) => {
       if (!hasHw(x, j) && HSYL(hc(x))) { HCUR = { c: x, i: j, day: hsylDay(x, j) }; hwCopy(x, j); }
       if (!hasHw(x, j)) { skipped.push(x.name); return null; }
       return { x, j };
     }).filter(Boolean);
     HCUR = { c, i, day: hsylDay(c, i) };
-    if (!list.length) { hwMsg(L("No homework for today's classes yet: write it, or tap Copy from Syllabus.", '오늘 수업 반에 아직 숙제가 없습니다: 직접 쓰거나 강의계획서에서 복사를 누르세요.')); return; }
+    if (!list.length) { hwMsg(L('No homework for those classes yet: write it, or tap Copy from Syllabus.', '그 반들에 아직 숙제가 없습니다: 직접 쓰거나 강의계획서에서 복사를 누르세요.')); return; }
     list.forEach(({ x, j }) => { hrec(x, j).ss = Date.now(); keep(x); });
     openTopia(PH_URL + '#gs-syl-all=' + b64u(JSON.stringify(list.map(({ x, j }) => hwSylPayload(x, j)))));
     render(); hwMsg(L(`Opened TOPIA's Syllabus page with ${list.length === 2 ? 'both classes' : list.length + ' class' + (list.length > 1 ? 'es' : '')} (${list.map(({ x, j }) => esc(x.name) + ' Day ' + (j + 1)).join(', ')}). If no list appears there, tap your <b>TOPIA Helper</b> bookmark. Fill each one, check it, then press Save.${skipped.length ? ' No homework yet: ' + skipped.map(esc).join(', ') + '.' : ''}`, `TOPIA 진도와 과제 페이지를 ${list.length}개 반과 함께 열었습니다 (${list.map(({ x, j }) => esc(x.name) + ' ' + (j + 1) + '회차').join(', ')}). 목록이 안 보이면 <b>TOPIA Helper</b> 북마크를 누르세요. 한 반씩 채우고 확인한 뒤 Save를 누르세요.${skipped.length ? ' 숙제 없음: ' + skipped.map(esc).join(', ') + '.' : ''}`)); return;
@@ -4865,8 +4922,8 @@ Promise.resolve(useDb).catch(() => null).then(d => { if (d) startCloud(d); else 
   const STEPS = [
     { sel: null, en: ['Welcome to the Class Gradesheet', 'This tour uses a <b>practice class</b>, so nothing you tap is saved. Use <b>Next</b> and <b>Back</b>, or the arrow keys. Some steps ask you to try something.'],
       ko: ['학급 성적표에 오신 걸 환영합니다', '이 안내는 <b>연습용 반</b>으로 진행되어 무엇을 눌러도 저장되지 않습니다. <b>다음</b>·<b>이전</b> 또는 방향키로 넘기세요. 직접 눌러 보는 단계도 있습니다.'] },
-    { sel: '#clist', en: ['Your classes', 'Every class you teach is listed here. Tap one to open it. The number is how many students it has. The class that meets today opens by itself.'],
-      ko: ['내 반', '가르치는 반이 모두 여기 있습니다. 반을 눌러 여세요. 숫자는 학생 수입니다. 오늘 수업하는 반이 자동으로 열립니다.'] },
+    { sel: '#clist', en: ['Your classes', 'Every class you teach is listed here. Tap one to open it. The number is how many students it has. The class that meets today opens by itself. To change the order, tap <b>⇅ Reorder</b> and use the arrows, or press and hold a class and drag it.'],
+      ko: ['내 반', '가르치는 반이 모두 여기 있습니다. 반을 눌러 여세요. 숫자는 학생 수입니다. 오늘 수업하는 반이 자동으로 열립니다. 순서를 바꾸려면 <b>⇅ 순서 바꾸기</b>를 누르고 화살표를 쓰거나, 반을 길게 눌러 끌어 옮기세요.'] },
     { sel: '#addBox', before: () => { const d = document.getElementById('addBox'); if (d) d.open = true; }, after: () => { const d = document.getElementById('addBox'); if (d && T && !T.addWasOpen) d.open = false; },
       en: ['Add students', 'On TOPIA’s Attendance page, tap <b>TOPIA Helper → Copy students</b>, then paste here and tap <b>Import</b>. Each class becomes its own sheet. You can also add a class by hand.'],
       ko: ['학생 추가', 'TOPIA 출석부에서 <b>TOPIA Helper → 학생 복사</b>를 누르고, 여기에 붙여 넣은 뒤 <b>가져오기</b>를 누르세요. 반마다 성적표가 하나씩 생깁니다. 반을 직접 추가할 수도 있습니다.'] },
@@ -4902,8 +4959,8 @@ Promise.resolve(useDb).catch(() => null).then(d => { if (d) startCloud(d); else 
       ko: ['메모', '<b>+ 메모</b>를 눌러 학생에 대해 쓰거나, 빠른 메모 <b>지각, 수업 방해, 밖으로 내보냄, 재시험, 책 없음</b>을 쓰세요. 메모는 반 요약에 들어갑니다.'] },
     { sel: () => document.querySelector('.cards .scard .morebtn'), day: true, en: ['More for a student', 'The other columns for this student, plus: moved class or left, back in class, or delete a student added by mistake.'],
       ko: ['학생 더보기', '이 학생의 나머지 항목과 함께: 반 이동·퇴원, 다시 수강, 잘못 추가한 학생 삭제.'] },
-    { sel: '.topiarow', day: true, en: ['TOPIA', '<ul><li><b>⇪ Weekly report - Single</b> opens the Weekly Report for this class and TOPIA Helper fills in the scores. You check and press Save.</li><li><b>⇪ Weekly report - All</b> sends every class you taught today to the Weekly Report, one after another.</li><li><b>⇩ Paste online homework</b> ticks the online word study and shadowing.</li></ul>'],
-      ko: ['TOPIA', '<ul><li><b>⇪ 주간 보고서 - 한 반</b>: 이 반의 Weekly Report를 열고 TOPIA Helper가 점수를 채웁니다. 확인 후 Save를 누르세요.</li><li><b>⇪ 주간 보고서 - 전체</b>: 오늘 수업한 반을 차례로 Weekly Report에 올립니다.</li><li><b>⇩ 온라인 숙제 붙여넣기</b>: 온라인 단어 학습과 쉐도잉을 체크합니다.</li></ul>'] },
+    { sel: '.topiarow', day: true, en: ['TOPIA', '<ul><li><b>⇪ Weekly report - Single</b> opens the Weekly Report for this class and TOPIA Helper fills in the scores. You check and press Save.</li><li><b>Send several: Mon / Wed, Tues / Thurs or All classes</b> sends that set of classes to the Weekly Report, one after another.</li><li><b>⇩ Paste online homework</b> ticks the online word study and shadowing.</li></ul>'],
+      ko: ['TOPIA', '<ul><li><b>⇪ 주간 보고서 - 한 반</b>: 이 반의 Weekly Report를 열고 TOPIA Helper가 점수를 채웁니다. 확인 후 Save를 누르세요.</li><li><b>여러 반 보내기: 월 / 수, 화 / 목, 모든 반</b>: 고른 반들을 차례로 Weekly Report에 올립니다.</li><li><b>⇩ 온라인 숙제 붙여넣기</b>: 온라인 단어 학습과 쉐도잉을 체크합니다.</li></ul>'] },
     { sel: '.foldrow', day: true, en: ['New student or class notes', '<b>+ Add a student</b> for someone who joins mid-semester. <b>Class notes</b> for anything about the whole class.'],
       ko: ['새 학생과 반 메모', '<b>+ 학생 추가</b>: 학기 중에 들어온 학생. <b>반 메모</b>: 반 전체에 관한 내용.'] },
     { sel: '.sendpanel', day: true, before: () => { const d = document.querySelector('.sendpanel'); if (d) { T.sendWasOpen = d.open; d.open = true; } }, after: () => { const d = document.querySelector('.sendpanel'); if (d && T && !T.sendWasOpen) d.open = false; },
