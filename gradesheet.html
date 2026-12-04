@@ -3855,7 +3855,7 @@ function hwSylHTML(c, h, i, r) {
       <tr><td class="k">Class Date</td><td>${esc(dateIso || dateFor(c, i) || L('Set the Day 1 date (✎ Details)', '1회차 날짜를 정하세요 (✎ 세부 정보)'))}</td></tr>
     </table></div>
     <p class="hint">${!y ? L("No school syllabus for this class: type this lesson's homework, or use My homework.", '이 반은 학교 강의계획서가 없습니다: 이번 수업 숙제를 직접 쓰거나 내 숙제를 쓰세요.') : !HCUR.day ? L('This is a catch-up lesson, so there is no syllabus homework to copy.', '보충 수업이라 복사할 강의계획서 숙제가 없습니다.') : r.cp ? L(`Copied from your ${y.src} · Day ${HCUR.day}. Edit anything before sending.`, `${y.src} ${HCUR.day}회차에서 복사했습니다. 보내기 전에 고치세요.`) : L(`Tap Copy from Syllabus to fill the empty boxes from your ${y.src} (Day ${HCUR.day}), or type your own.`, `강의계획서에서 복사를 누르면 ${y.src} ${HCUR.day}회차 숙제로 빈 칸을 채웁니다. 직접 써도 됩니다.`)}</p>
-    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear all', '모두 지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button><button type="button" data-hw="sendall">${L("All today's classes", '오늘 수업 반 모두')}</button></div>
+    <div class="tpfoot"><button type="button" data-hw="clear">${L('Clear all', '모두 지우기')}</button><button type="button" class="save" data-hw="sendsyl">${L('Send to TOPIA', 'TOPIA로 보내기')}</button><button type="button" data-hw="sendall">${dateFor(c, i) === todayMD() || !dateFor(c, i) ? L("All today's classes", '오늘 수업 반 모두') : L(`All classes on ${dateFor(c, i)}`, `${dateFor(c, i)} 수업 반 모두`)}</button></div>
     ${sentNote}<p class="hint hwmsg" hidden></p>
   </div>`;
 }
@@ -3969,9 +3969,13 @@ document.addEventListener('click', async e => {
   if (a === 'sendall') {
     // Same as Weekly report - All: every class taught today, at today's lesson (the lesson on screen for this class).
     // A class with nothing written yet gets its homework copied from the syllabus first (empty boxes only).
-    const t0 = todayMD(), skipped = [];
-    const list = (typeof todaysClasses === 'function' ? todaysClasses(c) : [c]).map(x => {
-      let j = x === c ? i : [...Array(NDAYS).keys()].find(k => dateFor(x, k) === t0); if (j === undefined) j = pickDay(x);
+    // John 2026-12-04: it only sent one class when no other class met today (e.g. writing homework after class or on another day).
+    // Now: every class with a lesson on the same date as the lesson on screen, plus today's classes when that date is today.
+    const t0 = todayMD(), d0 = dateFor(c, i), skipped = [];
+    const lessonOn = (x, md) => [...Array(NDAYS).keys()].find(k => dateFor(x, k) === md);
+    const pool = classes.filter(x => !x.example && (x === c || lessonOn(x, d0) !== undefined || (d0 === t0 && typeof todaysClasses === 'function' && todaysClasses(c).includes(x))));
+    const list = pool.map(x => {
+      let j = x === c ? i : lessonOn(x, d0); if (j === undefined) j = lessonOn(x, t0); if (j === undefined) j = pickDay(x);
       if (!hasHw(x, j) && HSYL(hc(x))) { HCUR = { c: x, i: j, day: hsylDay(x, j) }; hwCopy(x, j); }
       if (!hasHw(x, j)) { skipped.push(x.name); return null; }
       return { x, j };
