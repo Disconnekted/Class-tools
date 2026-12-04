@@ -3429,6 +3429,10 @@ main.addEventListener('submit', e => {
 .hwv .hwright{display:flex;gap:6px;align-items:center}.hwv .hwright .copybtn{position:static}.hwv .hwur{display:flex;gap:4px}
 .hwv .hwur button{font-size:13px;padding:5px 10px;background:var(--sheet)}.hwv .hwur button:disabled{opacity:.45}
 @media (max-width:620px){.hwv .hwright{flex-wrap:wrap;justify-content:center}}
+.hwv table.tpf tr.ownrow td.k input{width:100%;box-sizing:border-box;font:600 14px var(--f-body);padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--sheet);color:var(--ink);text-align:center}
+.hwv table.tpf tr.ownrow textarea{width:100%}
+.hwv table.tpf tr.ownadd td{text-align:left;padding:10px 8px}
+.hwv table.tpf tr.ownadd button{font-size:14px;padding:8px 14px;min-height:40px}
 </style>
 <script>
 /* Homework page: syllabus homework expander, school syllabi (Sem A + Grammar A/B), templates, page code */
@@ -3863,7 +3867,9 @@ function sylDay0(h, day) {
 
 /* Saved per class, per lesson: c.hw[i] = { v: homework boxes, n: InClass boxes, o: online selects, m: marks, src, cp: copied, ss/sh: sent } */
 function hrec(c, i) { c.hw = c.hw || {}; const r = c.hw[i] || (c.hw[i] = {}); r.v = r.v || {}; r.n = r.n || {}; r.o = r.o || {}; r.m = r.m || {}; r.src = r.src || {}; return r; }
-const hasHw = (c, i) => { const r = (c.hw || {})[i]; return !!r && (Object.values(r.v || {}).some(x => String(x).trim()) || Object.values(r.o || {}).some(Boolean)); };
+/* Own boxes (John 2026-12-04): TOPIA's last Homework row lets the teacher write a title and the text. Saved as r.x = [{t, v}]. */
+const hwX = r => ((r && r.x) || []).filter(x => String(x.t || '').trim() || String(x.v || '').trim());
+const hasHw = (c, i) => { const r = (c.hw || {})[i]; return !!r && (Object.values(r.v || {}).some(x => String(x).trim()) || Object.values(r.o || {}).some(Boolean) || hwX(r).length > 0); };
 let hwTab = 'syl', hwInOpen = false, hwLibOpen = false; const hwEvDay = {};
 let hwSaveT = 0; const hkeep = c => { clearTimeout(hwSaveT); hwSaveT = setTimeout(() => keep(c), 400); };
 
@@ -3894,7 +3900,7 @@ function hwUndoBtns(c, i) {
   return `<span class="hwur"><button type="button" data-hw="undo"${u ? '' : ' disabled'} title="${esc(L('Undo the last homework change', '마지막 숙제 변경 되돌리기'))}">${L('↶ Undo', '↶ 되돌리기')}</button><button type="button" data-hw="redo"${r ? '' : ' disabled'} title="${esc(L('Redo', '다시 실행'))}">${L('↷ Redo', '↷ 다시')}</button></span>`;
 }
 let hwTypeSnap = null;
-document.addEventListener('focusin', e => { const t = e.target; if (t.closest && t.closest('.hwv') && t.dataset && t.dataset.hwg) { const c = cur(); hwTypeSnap = c ? { el: t, st: hwState(c, pickDay(c)) } : null; } });
+document.addEventListener('focusin', e => { const t = e.target; if (t.closest && t.closest('.hwv') && t.dataset && (t.dataset.hwg || t.dataset.hwx !== undefined)) { const c = cur(); hwTypeSnap = c ? { el: t, st: hwState(c, pickDay(c)) } : null; } });
 function hwUpdBtns(c) { const w = document.querySelector('.hwv .hwur'); if (w && c) w.outerHTML = hwUndoBtns(c, pickDay(c)); }
 function hwRowHTML(g, k, v, src) {
   const id = 'hw-' + g + '-' + k.replace(/\W+/g, '_');
@@ -3918,6 +3924,8 @@ function hwSylHTML(c, h, i, r) {
       <tr><th class="bar" colspan="2"><button type="button" class="hwfold" data-hw="infold" aria-expanded="${hwInOpen}">${hwInOpen ? '▾' : '▸'} InClass <small>${L('(usually empty)', '(보통 비움)')}</small></button></th></tr>${Object.keys(IN).map(k => hwRowHTML('in', k, r.n[k])).join('')}
       <tr><th class="bar" colspan="2"><div class="barrow hasur"><button type="button" class="libbtn" data-hw="lib" aria-expanded="${hwLibOpen}">${L('My homework', '내 숙제')}${libFor(h).length ? ' (' + libFor(h).length + ')' : ''}</button><span>Homework</span><span class="hwright">${hwUndoBtns(c, i)}${y ? `<button type="button" class="copybtn" data-hw="copy">${r.cp ? L('✓ Copied from Syllabus', '✓ 강의계획서에서 복사함') : L('Copy from Syllabus', '강의계획서에서 복사')}</button>` : `<span class="copybtn nosyl">${L('No school syllabus (you write your own)', '학교 강의계획서 없음 (직접 작성)')}</span>`}</span></div></th></tr>${hwLibOpen ? hwLibHTML(c, h, i) : ''}${Object.keys(F).map(k => hwRowHTML('hw', k, r.v[k], (r.src || {})[k])).join('')}
       ${Object.keys(on).map(k => `<tr><td class="k"><label for="hwon-${k.replace(/\W+/g, '_')}">${esc(k)}</label></td><td><select id="hwon-${k.replace(/\W+/g, '_')}" data-hwo="${esc(k)}"><option value="">${L('Select', '선택')}</option>${on[k].map(o => `<option${o === r.o[k] ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></td></tr>`).join('')}
+      ${(r.x || []).map((x, j) => `<tr class="ownrow"><td class="k"><input data-hwx="${j}" data-f="t" value="${esc(x.t || '')}" placeholder="${esc(L('Box title', '칸 제목'))}" aria-label="${esc(L('Own box title', '내 칸 제목'))}" autocomplete="off"><button type="button" class="hwclr" data-hw="xdel" data-j="${j}">${L('Remove', '삭제')}</button></td><td><textarea data-hwx="${j}" data-f="v" placeholder="${esc(L('What to write in this box', '이 칸에 쓸 내용'))}" aria-label="${esc(L('Own box text', '내 칸 내용'))}">${esc(x.v || '')}</textarea></td></tr>`).join('')}
+      <tr class="ownadd"><td colspan="2"><button type="button" data-hw="xadd">${L('+ Add your own box', '+ 내 칸 추가')}</button> <small class="hint">${L("TOPIA's last box, where you write the title yourself", 'TOPIA 맨 아래 칸: 제목을 직접 씁니다')}</small></td></tr>
       <tr><th class="bar" colspan="2">Date</th></tr>
       <tr><td class="k">Class Date</td><td>${esc(dateIso || dateFor(c, i) || L('Set the Day 1 date (✎ Details)', '1회차 날짜를 정하세요 (✎ 세부 정보)'))}</td></tr>
     </table></div>
@@ -3926,12 +3934,12 @@ function hwSylHTML(c, h, i, r) {
     ${sentNote}<p class="hint hwmsg" hidden></p>
   </div>`;
 }
-const hwCols = r => Object.keys(r.v).filter(k => String(r.v[k] || '').trim()).concat(Object.keys(r.o).filter(k => r.o[k]));
+const hwCols = r => Object.keys(r.v).filter(k => String(r.v[k] || '').trim()).concat(Object.keys(r.o).filter(k => r.o[k]), hwX(r).filter(x => String(x.t || '').trim()).map(x => String(x.t).trim()));
 function hwEvHTML(c, h, i) {
   const days = [...Array(NDAYS).keys()].filter(j => j <= i && hasHw(c, j)).reverse();
   let d = hwEvDay[c.id]; if (d === undefined || !days.includes(d)) d = days.find(j => j < i); if (d === undefined) d = days[0];
   const r = d === undefined ? null : hrec(c, d), cols = r ? hwCols(r) : [], kids = c.students.filter(s => inClass(s, i));
-  const txt = r ? cols.map(k => `<tr><td class="k">${esc(noKo(k) || k)}</td><td>${esc(noKo(r.v[k] || r.o[k] || ''))}</td></tr>`).join('') : '';
+  const txt = r ? cols.map(k => `<tr><td class="k">${esc(noKo(k) || k)}</td><td>${esc(noKo(r.v[k] || r.o[k] || (hwX(r).find(x => String(x.t).trim() === k) || {}).v || ''))}</td></tr>`).join('') : '';
   const cell = (s, k) => { const m = r.m[s.id + '|' + k] || ''; return `<button type="button" class="hwcell${m === 'O' ? ' o' : m === '△' ? ' t' : m === 'X' ? ' x' : ''}" data-hw="mk" data-k="${esc(s.id + '|' + k)}" aria-label="${esc((s.eng || s.kor) + ', ' + (noKo(k) || k))}">${m || L('Select', '선택')}</button>`; };
   return `<div class="tp">
     <div class="tphead"><p class="tptitle">Homework</p></div>
@@ -3962,7 +3970,7 @@ window.HWP = {
       <div class="hwpanel">${hwTab === 'syl' ? hwSylHTML(c, h, i, r) : hwEvHTML(c, h, i)}</div>
     </div>`;
   },
-  after() { document.querySelectorAll('.hwv textarea[data-hwg]').forEach(hgrow); }
+  after() { document.querySelectorAll('.hwv textarea[data-hwg],.hwv textarea[data-hwx]').forEach(hgrow); }
 };
 const hgrow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; };
 function hwCopy(c, i) {
@@ -3985,11 +3993,12 @@ const b64u = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).repl
 const PH_URL = 'https://www.topiaenglishzone.co.kr/doonsan/class/progress-homework', HWK_URL = 'https://www.topiaenglishzone.co.kr/doonsan/class/homework';
 function hwSylPayload(c, i) {
   const h = hc(c), r = hrec(c, i), F = FIELDS(h);
-  return { cls: c.name, subj: GS2H[c.subject], day: i + 1, sday: hsylDay(c, i) || i + 1, date: dateFor(c, i), iso: mdToIso(c, dateFor(c, i)), hw: Object.fromEntries(Object.keys(F).map(k => [k, String(r.v[k] || '').trim()])), inc: Object.fromEntries(Object.entries(r.n).filter(([, v]) => String(v).trim())), on: Object.fromEntries(Object.entries(r.o).filter(([, v]) => v)), src: GS_SRC };
+  return { cls: c.name, subj: GS2H[c.subject], day: i + 1, sday: hsylDay(c, i) || i + 1, date: dateFor(c, i), iso: mdToIso(c, dateFor(c, i)), hw: Object.fromEntries(Object.keys(F).map(k => [k, String(r.v[k] || '').trim()])), inc: Object.fromEntries(Object.entries(r.n).filter(([, v]) => String(v).trim())), on: Object.fromEntries(Object.entries(r.o).filter(([, v]) => v)), src: GS_SRC , x: hwX(r).map(x => ({ t: String(x.t || '').trim(), v: String(x.v || '').trim() })) };
 }
 function hwMsg(t) { const m = document.querySelector('.hwv .hwmsg'); if (m) { m.hidden = false; m.innerHTML = t; } }
 document.addEventListener('input', e => {
   const t = e.target; if (!t.closest || !t.closest('.hwv')) return; const c = cur(); if (!c) return;
+  if (t.dataset.hwx !== undefined) { if (hwTypeSnap && hwTypeSnap.el === t) { hwSnap(c, pickDay(c), hwTypeSnap.st); hwTypeSnap.el = null; hwUpdBtns(c); } const r = hrec(c, pickDay(c)), x = (r.x || [])[+t.dataset.hwx]; if (x) { x[t.dataset.f] = t.value; r.ss = 0; if (t.tagName === 'TEXTAREA') hgrow(t); hkeep(c); } return; }
   if (t.dataset.hwg) { if (hwTypeSnap && hwTypeSnap.el === t) { hwSnap(c, pickDay(c), hwTypeSnap.st); hwTypeSnap.el = null; hwUpdBtns(c); } const r = hrec(c, pickDay(c)); (t.dataset.hwg === 'in' ? r.n : r.v)[t.dataset.hwk] = t.value; if (t.dataset.hwg === 'hw' && r.src) delete r.src[t.dataset.hwk]; r.ss = 0; hgrow(t); hkeep(c); }
 });
 document.addEventListener('change', e => {
@@ -4013,6 +4022,8 @@ document.addEventListener('click', async e => {
     if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = L('Tap again to clear', '한 번 더 누르면 지움'); clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('armed'); b.textContent = L('Clear', '지우기'); }, 3000); return; }
     hwSnap(c, i); const box = b.dataset.g === 'in' ? r.n : r.v; box[b.dataset.k] = ''; if (b.dataset.g === 'hw' && r.src) delete r.src[b.dataset.k]; r.ss = 0; keep(c); render(); return;
   }
+  if (a === 'xadd') { hwSnap(c, i); (r.x = r.x || []).push({ t: '', v: '' }); r.ss = 0; keep(c); render(); const f = document.querySelectorAll('.hwv [data-hwx][data-f=t]'); if (f.length) f[f.length - 1].focus(); return; }
+  if (a === 'xdel') { hwSnap(c, i); (r.x || []).splice(+b.dataset.j, 1); r.ss = 0; keep(c); render(); return; }
   if (a === 'clear') { hwSnap(c, i); c.hw[i] = {}; keep(c); render(); return; }
   if (a === 'libadd') { const t = document.getElementById('libTxt').value.trim(); if (t) libSet(libAll().concat([{ t: Date.now(), subj: h.subj, level: h.level, box: document.getElementById('libBox').value, text: t }])); render(); return; }
   if (a === 'libkeep') { let n = Date.now(); const all = libAll(); Object.keys(r.v).forEach(k => { const t = String(r.v[k] || '').trim(); if (t && !all.some(x => x.subj === h.subj && x.box === k && x.text === t)) all.push({ t: n++, subj: h.subj, level: h.level, box: k, text: t }); }); libSet(all); render(); return; }
