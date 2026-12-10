@@ -2,7 +2,7 @@
  "name": "Class Gradesheet",
  "short_name": "Gradesheet",
  "start_url": "gradesheet.html",
- "scope": "./",
+ "scope": "./gradesheet.html",
  "display": "standalone",
  "background_color": "#f3f5f8",
  "theme_color": "#1d5f9e",
