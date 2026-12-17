@@ -6,8 +6,9 @@ Public site: GitHub Pages https://disconnekted.github.io/Class-tools/ (this repo
 - `gradesheet.html`: the Class Gradesheet (Day by day, Whole sheet, Homework). **Built file.** Source parts are in the project files `gradesheet-handover/source/` (head, body, app, ipad, hw, out, tour, plus `hwglue.js`, `hwdata.js`) and `build.sh`. Change the source and rebuild, never only this file, or the next build overwrites the fix.
 - `topia-helper.html` + `topia-helper.min.js` + `topia-helper-version.json`: TOPIA Helper bookmarklet and its setup page. When `topia-helper.min.js` changes, re-embed it in the setup page's `<script type="text/plain" id="bmsrc">` (works offline / from file://).
 - `name-tags.html`: offline copy of Joseph's own Name Tag Generator (his repo). Re-sync from his site; don't restyle it (no forced Paper look, dark mode stays).
+- `lesson-plan-builder.html`: Lesson Plan Builder (public copy, code only). Syllabi are NOT built in: each teacher loads the private `lesson-plan-syllabi.json` once (kept in IndexedDB on that device). That file lives in the project files `Lesson plan forms/Builder (GitHub)/` and John's private Drive, never here (`.gitignore` blocks it). To change syllabi, update the JSON, not the page.
 - `sw.js`: offline cache for the Home Screen app. Bump `VERSION` whenever a cached file changes.
-- **Not here:** Class Prep Station (`class-prep.html`) is download-only (Grade Prep Station.zip in project files) because it bundles word tests. Word tests, answer keys and monthly tests must never be pushed to this public repo.
+- **Not here:** Class Prep Station (`class-prep.html`) is download-only (Grade Prep Station.zip in project files) because it bundles word tests. Word tests, answer keys, monthly tests, syllabi and class or student data must never be pushed to this public repo.
 
 ## Product rules
 - iPad first (most teachers), PC second. Keep taps and typing minimal. Test at iPad size.
