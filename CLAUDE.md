@@ -4,7 +4,7 @@ Public site: GitHub Pages https://disconnekted.github.io/Class-tools/ (this repo
 
 ## What lives here
 - `gradesheet.html`: the Class Gradesheet (Day by day, Whole sheet, Homework). **Built file.** Source parts are in the project files `gradesheet-handover/source/` (head, body, app, ipad, hw, out, tour, plus `hwglue.js`, `hwdata.js`) and `build.sh`. Change the source and rebuild, never only this file, or the next build overwrites the fix.
-- `topia-helper.html` + `topia-helper.min.js` + `topia-helper-version.json`: TOPIA Helper bookmarklet and its setup page. When `topia-helper.min.js` changes, re-embed it in the setup page's `<script type="text/plain" id="bmsrc">` (works offline / from file://).
+- `topia-helper.html` + `topia-helper.min.js` + `topia-helper-version.json`: TOPIA Helper bookmarklet and its setup page. Build it from `gradesheet-handover/source/mkext.sh` (Copy students code is in `copy-students.js` there); never patch `topia-helper.min.js` by hand, or the next build drops it (happened with v112-v115). When `topia-helper.min.js` changes, re-embed it in the setup page's `<script type="text/plain" id="bmsrc">` (works offline / from file://).
 - `name-tags.html`: offline copy of Joseph's own Name Tag Generator (his repo). Re-sync from his site; don't restyle it (no forced Paper look, dark mode stays).
 - `lesson-plan-builder.html` + `lesson-planner-sw.js`: redirect only. Lesson Planner moved to its own repo Disconnekted/lesson-planner (https://disconnekted.github.io/lesson-planner/). The old worker clears its cache and unregisters. Make Lesson Planner changes there, not here.
 - `sw.js`: offline cache for the Home Screen app. Bump `VERSION` whenever a cached file changes.

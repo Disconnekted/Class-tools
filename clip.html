@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+  Copyright © Joseph McLaren 2026. All rights reserved.
+  Personal/classroom use only. Copying, modifying or redistributing this file
+  without written permission is not allowed. See LICENSE.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copy for the Gradesheet</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;background:transparent;font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+button{font:inherit;font-size:19px;font-weight:700;width:100%;min-height:64px;padding:10px 16px;border:0;border-radius:12px;background:#1f6fb0;color:#fff;cursor:pointer;box-shadow:0 2px 0 #12466f}
+button.ok{background:#2e7d32;box-shadow:0 2px 0 #1b5e20}
+button:disabled{opacity:.6}
+footer{position:absolute;left:-9999px}
+</style></head><body>
+<!-- TOPIA Helper puts this page in a frame on TOPIA (iPad). The copy is made here, on the gradesheet's own site, so the
+     Gradesheet app can paste it straight away. It only takes text from TOPIA and only puts it on the clipboard. -->
+<button type="button" id="b" disabled>…</button>
+<footer>© Joseph McLaren 2026. All rights reserved.</footer>
+<script>
+(function () {
+  var b = document.getElementById('b'), text = '', ko = location.hash === '#ko', from = '';
+  var T = function (en, k) { return ko ? k : en; };
+  b.textContent = T('⧉ Copy, then go back to the Gradesheet app', '⧉ 복사한 뒤 성적표 앱으로 돌아가기');
+  var ok = /^https:\/\/([a-z0-9-]+\.)*topiaenglishzone\.co\.kr$/;
+  addEventListener('message', function (e) {
+    if (!ok.test(e.origin) || e.source !== parent) return;
+    var d = e.data || {}; if (d.t !== 'gs-clip' || typeof d.text !== 'string' || !/#online=|#GS-ONLINE /.test(d.text)) return;
+    text = d.text; ko = !!d.ko; from = e.origin; b.disabled = false;
+    b.textContent = T('⧉ Copy, then go back to the Gradesheet app', '⧉ 복사한 뒤 성적표 앱으로 돌아가기');
+  });
+  var tell = function (t) { try { parent.postMessage({ t: t }, from || '*'); } catch (e) {} };
+  var done = function () { b.className = 'ok'; b.textContent = T('✓ Copied: now open the Gradesheet app', '✓ 복사됨: 이제 성적표 앱을 여세요'); tell('gs-clip-ok'); };
+  b.onclick = function () {
+    if (!text) return;
+    var old = function () { var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.focus(); ta.select(); var r = false; try { r = document.execCommand('copy'); } catch (e) {} ta.remove(); r ? done() : tell('gs-clip-fail'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, old); else old();
+  };
+  if (parent !== window) tell('gs-clip-ready');
+})();
+</script>
+</body></html>
