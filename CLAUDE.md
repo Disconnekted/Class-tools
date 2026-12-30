@@ -23,6 +23,7 @@ Public site: GitHub Pages https://disconnekted.github.io/Class-tools/ (this repo
 ## Working rules
 - Explore first; post a plan and wait for John's OK before big changes. Small safe fixes can go ahead.
 - Other project threads edit these files: work on your own branch, coordinate before touching their areas.
+- Files on iPad/iPhone go through `saveFile`/`saveFiles` (share sheet with the file itself). Never use a bare blob download link there: the Home Screen app shares the blob address as a dead github.io link (404).
 - Verify before reporting: no console errors, screenshots at iPad size and in Korean.
 - After any change to a bundled file, the Prep thread re-bundles Grade Prep Station.zip.
 - When a mistake recurs, add a rule here and to project memory.
