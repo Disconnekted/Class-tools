@@ -17,7 +17,7 @@ Public site: GitHub Pages https://disconnekted.github.io/Class-tools/ (this repo
 - Paper look is the only theme; dark mode stays.
 - Every gradesheet supports adding/removing students mid-semester and has a Room field.
 - Changing a class's subject asks first, then converts and keeps as much data as possible.
-- Score maximums: Participation /10, vocab tests /10, TOEFL Vocab /25, Grammar and Writing vocab /100, Language Arts /20.
+- Score maximums: Participation /10, vocab tests /10, TOEFL Vocab /25, Grammar and Writing vocab /100, L1/L2 Grammar also an Idioms (숙어) Test /10 (TOPIA group `idioms`), Language Arts /20.
 - Never generate word tests; only serve the teacher's own files.
 
 ## Working rules
